@@ -1,0 +1,25 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: fitness-center
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true
+  sql:
+    init:
+      mode: never
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+fitness:
+  sqlite:
+    path: ${FITNESS_SQLITE_PATH:data/fitness_center.db}
+    seed-enabled: ${FITNESS_SEED_ENABLED:true}
+  jwt:
+    secret: ${FITNESS_JWT_SECRET:}
+    lifetime: ${FITNESS_JWT_LIFETIME:PT8H}
+  time-zone: Asia/Shanghai
+  cors:
+    allowed-origins: ${FITNESS_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
