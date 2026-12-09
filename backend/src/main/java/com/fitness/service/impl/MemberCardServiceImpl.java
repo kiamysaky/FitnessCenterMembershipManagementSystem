@@ -3,7 +3,6 @@ package com.fitness.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fitness.common.BusinessTime;
-import com.fitness.common.MemberLevel;
 import com.fitness.common.enums.CardAlertType;
 import com.fitness.common.enums.CardStatus;
 import com.fitness.common.enums.CardType;
@@ -11,7 +10,6 @@ import com.fitness.common.enums.MemberStatus;
 import com.fitness.common.enums.PaymentMethod;
 import com.fitness.common.enums.PlanStatus;
 import com.fitness.common.enums.Role;
-import com.fitness.common.enums.TransactionStatus;
 import com.fitness.common.enums.TransactionType;
 import com.fitness.common.exception.BusinessException;
 import com.fitness.config.security.LoginUser;
@@ -22,7 +20,6 @@ import com.fitness.entity.FinanceTransaction;
 import com.fitness.entity.MemberCard;
 import com.fitness.entity.MemberProfile;
 import com.fitness.mapper.CardPlanMapper;
-import com.fitness.mapper.FinanceTransactionMapper;
 import com.fitness.mapper.MemberCardMapper;
 import com.fitness.mapper.MemberProfileMapper;
 import com.fitness.service.AuditLogService;
@@ -36,7 +33,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,18 +48,20 @@ public class MemberCardServiceImpl implements MemberCardService {
     private final MemberCardMapper cards;
     private final CardPlanMapper plans;
     private final MemberProfileMapper members;
-    private final FinanceTransactionMapper transactions;
+    private final FinanceLedger ledger;
+    private final MemberEligibility eligibility;
     private final AuditLogService audit;
     private final MemberAccess access;
     private final BusinessTime time;
 
     public MemberCardServiceImpl(MemberCardMapper cards, CardPlanMapper plans, MemberProfileMapper members,
-                                 FinanceTransactionMapper transactions, AuditLogService audit,
+                                 FinanceLedger ledger, MemberEligibility eligibility, AuditLogService audit,
                                  MemberAccess access, BusinessTime time) {
         this.cards = cards;
         this.plans = plans;
         this.members = members;
-        this.transactions = transactions;
+        this.ledger = ledger;
+        this.eligibility = eligibility;
         this.audit = audit;
         this.access = access;
         this.time = time;
@@ -312,27 +310,10 @@ public class MemberCardServiceImpl implements MemberCardService {
     /** 财务流水、积分与审计作为卡务事务的一部分提交。 */
     private void recordSale(MemberCard card, MemberProfile member, BigDecimal amount, PaymentMethod method,
                             TransactionType type, LoginUser operator, String now) {
-        FinanceTransaction transaction = new FinanceTransaction();
-        transaction.setTxNo("TX" + UUID.randomUUID().toString().replace("-", ""));
-        transaction.setMemberId(member.getId());
-        transaction.setCardId(card.getId());
-        transaction.setTxType(type);
-        transaction.setAmount(amount.setScale(2));
-        transaction.setPaymentMethod(method);
-        transaction.setStatus(TransactionStatus.SUCCESS);
-        transaction.setItemDesc(type == TransactionType.OPEN_CARD ? "会员办卡" : "会员卡续费");
-        transaction.setOperatorId(operator.getUserId());
-        transaction.setCreatedAt(now);
-        transactions.insert(transaction);
-
-        long points = member.getPoints() + amount.longValue();
-        if (points > Integer.MAX_VALUE) {
-            throw new BusinessException("会员积分超出允许范围");
-        }
-        member.setPoints((int) points);
-        member.setLevelName(MemberLevel.forPoints(member.getPoints()));
-        member.setUpdatedAt(now);
-        members.updateById(member);
+        String description = type == TransactionType.OPEN_CARD ? "会员办卡" : "会员卡续费";
+        FinanceTransaction transaction = ledger.record(member.getId(), card.getId(), type, amount, method,
+                null, description, operator, now);
+        eligibility.addPoints(member, amount, now);
         audit.record(operator, "MEMBER_CARD", type.name(), "会员卡 " + card.getCardNo() + "，流水 " + transaction.getTxNo());
     }
 
