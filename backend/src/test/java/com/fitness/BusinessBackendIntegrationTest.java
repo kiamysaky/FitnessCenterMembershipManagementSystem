@@ -1,0 +1,650 @@
+package com.fitness;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fitness.common.BusinessTime;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** 使用独立的 SQLite 文件和真实请求验收 TASK-002 的事务、角色权限和数据备份。 */
+@SpringBootTest
+@AutoConfigureMockMvc
+class BusinessBackendIntegrationTest {
+    private static final String API = "/api/v1";
+    private static final String AUTH = API + "/auth";
+    private static final String COURSES = API + "/courses";
+    private static final String SCHEDULES = API + "/schedules";
+    private static final String BOOKINGS = API + "/course-bookings";
+    private static final String COACHES = API + "/coaches";
+    private static final String WORKBENCH = API + "/coach-workbench/summary";
+    private static final String TRAINING = API + "/private-trainings";
+    private static final String CHECKINS = API + "/checkins";
+    private static final String TRANSACTIONS = API + "/transactions";
+    private static final String ANNOUNCEMENTS = API + "/announcements";
+    private static final String NOTIFICATIONS = API + "/notifications";
+    private static final String FEEDBACK = API + "/feedbacks";
+    private static final String DASHBOARD = API + "/dashboard/overview";
+    private static final String EXPORTS = API + "/exports";
+    private static final String SYSTEM = API + "/system";
+    private static final String BACKUP = SYSTEM + "/backup/sql";
+    private static final List<String> TABLES = List.of("sys_user", "member_profile", "coach_profile", "body_metric_record",
+            "card_plan", "member_card", "course", "course_schedule", "course_booking", "private_training_booking",
+            "checkin_record", "finance_transaction", "announcement", "sys_notification", "feedback_record", "audit_log");
+
+    @TempDir
+    static Path testDirectory;
+
+    @DynamicPropertySource
+    static void databaseProperties(DynamicPropertyRegistry registry) {
+        registry.add("fitness.sqlite.path", () -> testDirectory.resolve("business.db").toString());
+        registry.add("fitness.jwt.secret", () -> "fitness-business-test-only-signing-key-longer-than-32-bytes");
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired BusinessTime time;
+    @Autowired @Qualifier("databaseInitializer") ApplicationRunner initializer;
+
+    private static String admin;
+    private static String staff;
+    private static String coach1;
+    private static String coach2;
+    private static String member1;
+    private static String member2;
+    private static String member3;
+
+    @BeforeAll
+    static void loginDemoAccounts(@Autowired MockMvc mvc, @Autowired ObjectMapper json) throws Exception {
+        admin = login(mvc, json, "admin");
+        staff = login(mvc, json, "staff");
+        coach1 = login(mvc, json, "coach1");
+        coach2 = login(mvc, json, "coach2");
+        member1 = login(mvc, json, "member1");
+        member2 = login(mvc, json, "member2");
+        member3 = login(mvc, json, "member3");
+    }
+
+    @BeforeEach
+    void restoreSeedFixtures() throws Exception {
+        for (String table : TABLES.reversed()) {
+            jdbc.update("DELETE FROM " + table);
+        }
+        jdbc.update("DELETE FROM sqlite_sequence");
+        initializer.run(new DefaultApplicationArguments());
+    }
+
+    @Test
+    @DisplayName("TC-CRS-01 教练和教室分别防冲突，相邻时段、编辑和删除可用")
+    void courseAndScheduleManagement() throws Exception {
+        Map<String, Object> course = Map.of("courseName", "体能训练", "category", "力量",
+                "difficulty", "BEGINNER", "durationMinutes", 50, "defaultCapacity", 12);
+        send(post(COURSES), member1, course).andExpect(status().isForbidden());
+        long courseId = id(send(post(COURSES), staff, course));
+        Map<String, Object> edited = Map.of("courseName", "进阶体能训练", "category", "力量",
+                "difficulty", "ADVANCED", "durationMinutes", 50, "defaultCapacity", 12);
+        send(put(COURSES + "/" + courseId), staff, edited).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.courseName").value("进阶体能训练"));
+        send(get(COURSES).param("category", "力量"), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == " + courseId + ")]", hasSize(1)));
+
+        LocalDate day = time.today().plusDays(10);
+        long scheduleId = id(send(post(SCHEDULES), staff, slot(courseId, 1, "泛练室", day, "09:00", "10:00", 2)));
+        send(post(SCHEDULES), staff, slot(courseId, 1, "其他教室", day, "09:30", "10:30", 2))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("教练在该时段已有排课冲突"));
+        send(post(SCHEDULES), staff, slot(courseId, 2, "泛练室", day, "09:30", "10:30", 2))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("教室在该时段已有排课冲突"));
+        send(post(SCHEDULES), staff, slot(courseId, 2, "泛练室", day, "10:00:00", "11:00", 2))
+                .andExpect(status().isOk());
+        send(post(SCHEDULES), staff, slot(courseId, 2, "其他教室", day, "10:00", "10:00", 2))
+                .andExpect(status().isBadRequest());
+        send(put(SCHEDULES + "/" + scheduleId), staff, slot(courseId, 1, "泛练室", day, "09:00", "10:00", 3))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.maxCapacity").value(3));
+        send(get(SCHEDULES).param("startDate", day.toString()).param("endDate", day.toString()), member1)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(2)));
+        send(delete(SCHEDULES + "/" + scheduleId), staff).andExpect(status().isOk());
+        assertThat(text("SELECT status FROM course_schedule WHERE id = ?", scheduleId)).isEqualTo("CANCELLED");
+        send(get(SYSTEM + "/audit-logs").param("action", "DELETE"), admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].module").value("COURSE_SCHEDULE"));
+        send(delete(COURSES + "/" + courseId), staff).andExpect(status().isOk());
+        assertThat(text("SELECT status FROM course WHERE id = ?", courseId)).isEqualTo("INACTIVE");
+    }
+
+    @Test
+    @DisplayName("TC-CRS-02～04 满员、重复、候补 FIFO、通知与预约数据隔离")
+    void capacityPromotionAndOwnership() throws Exception {
+        long schedule = createSlot(1, "预约厅", time.today().plusDays(8), 1);
+        JsonNode book = data(book(schedule, member1, false));
+        long first = book.path("id").asLong();
+        assertThat(book.path("status").asText()).isEqualTo("BOOKED");
+        assertThat(book.path("bookedCount").asInt()).isEqualTo(1);
+        book(schedule, member1, false).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("已预约过该课程")));
+        book(schedule, member2, false).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("课程名额已满"));
+        JsonNode waiting = data(book(schedule, member2, true));
+        long second = waiting.path("id").asLong();
+        assertThat(waiting.path("status").asText()).isEqualTo("WAITLISTED");
+        long third = id(book(schedule, member3, true));
+        send(get(BOOKINGS).param("memberId", "2"), member1).andExpect(status().isForbidden());
+        send(post(BOOKINGS + "/" + first + "/cancel"), member2).andExpect(status().isForbidden());
+        send(post(BOOKINGS + "/" + second + "/checkin"), coach1).andExpect(status().isBadRequest());
+        send(post(BOOKINGS + "/" + first + "/cancel"), member1, Map.of("reason", "时间调整"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.bookedCount").value(1));
+        assertThat(text("SELECT status FROM course_booking WHERE id = ?", second)).isEqualTo("BOOKED");
+        assertThat(text("SELECT status FROM course_booking WHERE id = ?", third)).isEqualTo("WAITLISTED");
+        send(get(NOTIFICATIONS), member2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[?(@.bizType == 'COURSE_WAITLIST')]", hasSize(1)));
+        send(post(BOOKINGS + "/" + second + "/cancel"), member2).andExpect(status().isOk());
+        assertThat(text("SELECT status FROM course_booking WHERE id = ?", third)).isEqualTo("BOOKED");
+        send(post(BOOKINGS + "/" + third + "/cancel"), member3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookedCount").value(0));
+    }
+
+    @Test
+    @DisplayName("团课签到、缺席、出勤统计和不可用会员卡")
+    void attendanceAndCardValidation() throws Exception {
+        LocalDate day = time.today().plusDays(8);
+        long schedule = createSlot(1, "签到厅", day, 4);
+        long first = id(book(schedule, member1, false));
+        long second = id(book(schedule, member2, false));
+        jdbc.update("UPDATE member_card SET status = 'FROZEN' WHERE id = 3");
+        book(schedule, member3, false).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("暂无有效未冻结会员卡"));
+        jdbc.update("UPDATE member_profile SET status = 'FROZEN' WHERE id = 3");
+        book(schedule, member3, false).andExpect(status().isBadRequest());
+        send(post(BOOKINGS + "/" + first + "/checkin"), coach2).andExpect(status().isForbidden());
+        send(post(BOOKINGS + "/" + first + "/checkin"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CHECKED_IN"))
+                .andExpect(jsonPath("$.data.checkedInAt").isNotEmpty());
+        send(post(BOOKINGS + "/" + first + "/checkin"), staff).andExpect(status().isBadRequest());
+        send(post(BOOKINGS + "/" + second + "/checkin"), staff, Map.of("status", "NO_SHOW"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("NO_SHOW"));
+        send(get(SCHEDULES).param("startDate", day.toString()), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].checkedInCount").value(1))
+                .andExpect(jsonPath("$.data[0].noShowCount").value(1))
+                .andExpect(jsonPath("$.data[0].attendanceRate").value(0.5));
+    }
+
+    @Test
+    @DisplayName("并发预约同一最后名额只确认一条预约")
+    void concurrentCourseBookingKeepsCapacity() throws Exception {
+        long schedule = createSlot(1, "并发预约厅", time.today().plusDays(8), 1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            List<Callable<String>> requests = List.of(
+                    () -> data(book(schedule, member1, true)).path("status").asText(),
+                    () -> data(book(schedule, member2, true)).path("status").asText());
+            var results = executor.invokeAll(requests);
+            assertThat(List.of(results.get(0).get(), results.get(1).get()))
+                    .containsExactlyInAnyOrder("BOOKED", "WAITLISTED");
+        }
+        assertThat(number("SELECT booked_count FROM course_schedule WHERE id = ?", schedule)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("TC-PT-01 私教包余额、教练团课和私教冲突、跨角色访问")
+    void privateTrainingValidatesPackageAndSchedule() throws Exception {
+        LocalDate day = time.today().plusDays(10);
+        send(post(TRAINING), member1, training(1, day, "09:00", "10:00"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("暂无可用私教课包或剩余课时不足"));
+        createSlot(1, "团课与私教冲突厅", day, 2);
+        send(post(TRAINING), member2, training(1, day, "09:30", "10:30"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(containsString("冲突")));
+        long appointment = id(send(post(TRAINING), member2, training(1, day, "10:00", "11:00")));
+        send(post(TRAINING), member2, training(1, day, "10:30", "11:30"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(containsString("冲突")));
+        send(post(SCHEDULES), staff, slot(1, 1, "另一教室", day, "10:30", "11:30", 2))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(containsString("冲突")));
+        send(post(TRAINING + "/" + appointment + "/confirm"), coach2).andExpect(status().isForbidden());
+        send(post(TRAINING + "/" + appointment + "/cancel"), member1).andExpect(status().isForbidden());
+        send(get(TRAINING).param("coachId", "1"), coach2).andExpect(status().isForbidden());
+        send(post(TRAINING + "/" + appointment + "/cancel"), member2).andExpect(status().isOk());
+        send(post(TRAINING), member2, training(1, day, "10:00", "11:00")).andExpect(status().isOk());
+        jdbc.update("UPDATE member_card SET remaining_times = 0 WHERE id = 4");
+        send(post(TRAINING), member2, training(1, day, "12:00", "13:00")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("TC-PT-02 确认、核销、一次性评价和教练工作台聚合")
+    void privateTrainingLifecycleAndWorkbench() throws Exception {
+        LocalDate day = time.today().plusDays(10);
+        long schedule = createSlot(1, "工作台团课厅", day, 2);
+        long booking = id(book(schedule, member1, false));
+        send(post(BOOKINGS + "/" + booking + "/checkin"), coach1).andExpect(status().isOk());
+        send(put(SCHEDULES + "/" + schedule), staff, Map.of("courseId", 1, "coachId", 1, "roomName", "工作台团课厅",
+                "scheduleDate", day, "startTime", "09:00", "endTime", "10:00", "maxCapacity", 2, "status", "FINISHED"))
+                .andExpect(status().isOk());
+
+        long appointment = id(send(post(TRAINING), member2, training(1, day, "15:00", "16:00")));
+        long remaining = number("SELECT remaining_times FROM member_card WHERE id = 4");
+        String complete = TRAINING + "/" + appointment + "/complete";
+        String rate = TRAINING + "/" + appointment + "/rate";
+        Map<String, Object> remark = Map.of("coachRemark", "完成核心稳定练习");
+        send(post(complete), coach1, remark).andExpect(status().isBadRequest());
+        send(post(TRAINING + "/" + appointment + "/confirm"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+        send(get(NOTIFICATIONS), member2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[?(@.title == '私教预约已确认')]", hasSize(2)));
+        send(post(rate), member2, Map.of("rating", 4)).andExpect(status().isBadRequest());
+        send(post(complete), coach1, remark).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.coachRemark").value("完成核心稳定练习"));
+        send(post(complete), coach1, remark).andExpect(status().isBadRequest());
+        assertThat(number("SELECT remaining_times FROM member_card WHERE id = 4")).isEqualTo(remaining - 1);
+        send(post(rate), member1, Map.of("rating", 4)).andExpect(status().isForbidden());
+        send(post(rate), member2, Map.of("rating", 6)).andExpect(status().isBadRequest());
+        send(post(rate), member2, Map.of("rating", 4, "reviewComment", "循序渐进")).andExpect(status().isOk());
+        send(post(rate), member2, Map.of("rating", 2)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("该私教预约已评价"));
+        assertThat(money("SELECT avg_rating FROM coach_profile WHERE id = 1")).isEqualByComparingTo("4.00");
+        send(get(WORKBENCH).param("weekStart", day.toString()).param("month", YearMonth.from(day).toString()), coach1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.courseSchedules[?(@.id == " + schedule + ")]", hasSize(1)))
+                .andExpect(jsonPath("$.data.privateTrainings[?(@.id == " + appointment + ")]", hasSize(1)))
+                .andExpect(jsonPath("$.data.students[?(@.id == 2)]", hasSize(1)))
+                .andExpect(jsonPath("$.data.completedGroupLessons").value(1))
+                .andExpect(jsonPath("$.data.completedPrivateLessons").value(1))
+                .andExpect(jsonPath("$.data.studentVisits").value(2))
+                .andExpect(jsonPath("$.data.avgRating").value(4))
+                .andExpect(jsonPath("$.data.monthlyAvgRating").value(4));
+        send(get(WORKBENCH).param("coachId", "2"), coach1).andExpect(status().isForbidden());
+        send(get(WORKBENCH).param("coachId", "1"), admin).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("教练建档和更新在职状态，账号通过 BCrypt 登录")
+    void coachDirectoryManagesProfiles() throws Exception {
+        Map<String, Object> request = Map.of("specialty", "耐力训练", "hourlyRate", 168,
+                "account", Map.of("username", "coach_new", "password", "123456", "realName", "王教练", "phone", "13908000001"));
+        send(post(COACHES), staff, request).andExpect(status().isForbidden());
+        JsonNode created = data(send(post(COACHES), admin, request));
+        long id = created.path("id").asLong();
+        assertThat(created.path("realName").asText()).isEqualTo("王教练");
+        assertThat(text("SELECT password_hash FROM sys_user WHERE username = 'coach_new'")).startsWith("$2");
+        send(get(WORKBENCH), login("coach_new")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.coachId").value((int) id));
+        send(put(COACHES + "/" + id), admin, Map.of("specialty", "训练恢复", "status", "INACTIVE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("INACTIVE"));
+        send(get(COACHES), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == " + id + ")]", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("TC-CHK-01～02 次卡入场扣次、实时人数、重复签到与签退时长")
+    void checkinChargesTimesAndTracksDuration() throws Exception {
+        send(get(CHECKINS), staff).andExpect(status().isOk()).andExpect(jsonPath("$.data.activeInGymCount").value(1));
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 3)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("该会员当前已在场馆内，请勿重复签到"));
+        send(post(CHECKINS + "/3/out"), staff).andExpect(status().isOk());
+        long before = number("SELECT remaining_times FROM member_card WHERE id = 3");
+        JsonNode checkin = data(send(post(CHECKINS + "/in"), staff, Map.of("keyword", "13800138007", "cardId", 3)));
+        long id = checkin.path("id").asLong();
+        assertThat(checkin.path("activeInGymCount").asLong()).isEqualTo(1);
+        assertThat(checkin.path("remainingTimes").asLong()).isEqualTo(before - 1);
+        assertThat(number("SELECT remaining_times FROM member_card WHERE id = 3")).isEqualTo(before - 1);
+        send(get(CHECKINS).param("memberId", "3"), member1).andExpect(status().isForbidden());
+        send(get(CHECKINS).param("status", "IN_GYM").param("pageSize", "1"), member3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records", hasSize(1)))
+                .andExpect(jsonPath("$.data.total").value(1));
+        send(get(CHECKINS).param("memberId", "1"), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activeInGymCount").value(1));
+        jdbc.update("UPDATE checkin_record SET check_in_time = ? WHERE id = ?",
+                OffsetDateTime.parse(time.now()).minusMinutes(42).toString(), id);
+        send(post(CHECKINS + "/" + id + "/out"), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.durationMinutes").value(42))
+                .andExpect(jsonPath("$.data.activeInGymCount").value(0));
+        send(post(CHECKINS + "/" + id + "/out"), staff).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("TC-CHK-03 拦截冻结、过期和不属于该会员的卡以及停用档案")
+    void checkinRejectsUnavailableCards() throws Exception {
+        jdbc.update("UPDATE member_card SET status = 'FROZEN' WHERE id = 1");
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 1)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("暂无有效可用会员卡（已冻结/已过期/余次不足）"));
+        jdbc.update("UPDATE member_card SET status = 'ACTIVE', end_date = ? WHERE id = 1",
+                time.today().minusDays(1).toString());
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 1, "cardId", 1)).andExpect(status().isBadRequest());
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 1, "cardId", 6)).andExpect(status().isBadRequest());
+        jdbc.update("UPDATE member_profile SET status = 'FROZEN' WHERE id = 1");
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 1)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("会员状态必须为正常"));
+    }
+
+    @Test
+    @DisplayName("TC-FIN-01 余额和积分边界失败时整笔消费回滚")
+    void insufficientBalanceAndPointsRollback() throws Exception {
+        jdbc.update("UPDATE member_card SET balance = 50 WHERE id = 2");
+        long rows = number("SELECT COUNT(*) FROM finance_transaction");
+        send(post(TRANSACTIONS + "/consume"), staff, storedSale("120.00", "器材租借"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("储值卡余额不足"));
+        jdbc.update("UPDATE member_profile SET points = ? WHERE id = 2", Integer.MAX_VALUE);
+        send(post(TRANSACTIONS + "/consume"), staff, storedSale("1.01", "饮料"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("会员积分超出允许范围"));
+        assertThat(money("SELECT balance FROM member_card WHERE id = 2")).isEqualByComparingTo("50.00");
+        assertThat(number("SELECT COUNT(*) FROM finance_transaction")).isEqualTo(rows);
+    }
+
+    @Test
+    @DisplayName("TC-FIN-02 ADMIN 退款原路回冲，重复、非管理员和退款单退款均被拦截")
+    void refundsRestoreStoredBalanceAndAudit() throws Exception {
+        BigDecimal before = money("SELECT balance FROM member_card WHERE id = 2");
+        long points = number("SELECT points FROM member_profile WHERE id = 2");
+        JsonNode sale = data(send(post(TRANSACTIONS + "/consume"), staff, storedSale("10.23", "运动补给")));
+        long id = sale.path("id").asLong();
+        String refund = TRANSACTIONS + "/" + id + "/refund";
+        assertThat(sale.path("txType").asText()).isEqualTo("STORED_CONSUME");
+        assertThat(money("SELECT balance FROM member_card WHERE id = 2")).isEqualByComparingTo(before.subtract(new BigDecimal("10.23")));
+        assertThat(number("SELECT points FROM member_profile WHERE id = 2")).isEqualTo(points + 10);
+        send(post(refund), staff).andExpect(status().isForbidden());
+        send(post(refund), member2).andExpect(status().isForbidden());
+        JsonNode result = data(send(post(refund), admin, Map.of("reason", "取消用品购买")));
+        assertThat(result.path("txType").asText()).isEqualTo("REFUND");
+        assertThat(result.path("refTxId").asLong()).isEqualTo(id);
+        assertThat(money("SELECT balance FROM member_card WHERE id = 2")).isEqualByComparingTo(before);
+        assertThat(text("SELECT status FROM finance_transaction WHERE id = ?", id)).isEqualTo("REFUNDED");
+        send(post(refund), admin).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("该订单已退款"));
+        send(post(TRANSACTIONS + "/" + result.path("id").asLong() + "/refund"), admin).andExpect(status().isBadRequest());
+        assertThat(number("SELECT COUNT(*) FROM finance_transaction WHERE ref_tx_id = ?", id)).isEqualTo(1);
+        send(get(TRANSACTIONS).param("txType", "REFUND").param("startDate", time.today().toString())
+                .param("endDate", time.today().toString()), member2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records", hasSize(1)));
+        send(get(TRANSACTIONS).param("memberId", "2"), member1).andExpect(status().isForbidden());
+        send(get(SYSTEM + "/audit-logs").param("action", "REFUND"), admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].module").value("FINANCE"));
+    }
+
+    @Test
+    @DisplayName("已发布公告置顶优先，草稿仅运营可见")
+    void announcementPublicationAndPinning() throws Exception {
+        long id = id(send(post(ANNOUNCEMENTS), staff, Map.of("title", "置顶测试", "content", "更新课程时间",
+                "status", "DRAFT", "pinned", true)));
+        send(get(ANNOUNCEMENTS).param("status", "DRAFT"), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[?(@.id == " + id + ")]", hasSize(1)));
+        send(get(ANNOUNCEMENTS), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[?(@.id == " + id + ")]", hasSize(0)));
+        send(put(ANNOUNCEMENTS + "/" + id), staff, Map.of("title", "置顶测试", "content", "更新课程时间",
+                "status", "PUBLISHED", "pinned", true)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publishedAt").isNotEmpty());
+        send(get(ANNOUNCEMENTS), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].title").value("置顶测试"));
+        send(delete(ANNOUNCEMENTS + "/" + id), member1).andExpect(status().isForbidden());
+        send(delete(ANNOUNCEMENTS + "/" + id), staff).andExpect(status().isOk());
+        assertThat(number("SELECT COUNT(*) FROM announcement WHERE id = ?", id)).isZero();
+    }
+
+    @Test
+    @DisplayName("会员反馈待处理、回复、关闭及站内提醒归属和已读数")
+    void feedbackAndNotificationsAreScoped() throws Exception {
+        long id = id(send(post(FEEDBACK), member1, Map.of("category", "建议", "title", "开放时段", "content", "建议提前开放")));
+        String reply = FEEDBACK + "/" + id + "/reply";
+        send(post(reply), staff, Map.of("status", "CLOSED")).andExpect(status().isBadRequest());
+        send(post(reply), member1, Map.of("replyContent", "自助回复")).andExpect(status().isForbidden());
+        send(get(FEEDBACK).param("memberId", "1"), member2).andExpect(status().isForbidden());
+        send(post(reply), staff, Map.of("replyContent", "已记录开馆建议")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REPLIED"));
+        send(post(reply), staff, Map.of("status", "CLOSED")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CLOSED"))
+                .andExpect(jsonPath("$.data.replyContent").value("已记录开馆建议"));
+        JsonNode inbox = data(send(get(NOTIFICATIONS).param("unreadOnly", "true"), member1));
+        long unread = inbox.path("unreadCount").asLong();
+        long notice = number("SELECT id FROM sys_notification WHERE user_id = 5 AND biz_type = 'FEEDBACK_REPLY'");
+        assertThat(unread).isGreaterThan(0);
+        assertThat(data(send(get(NOTIFICATIONS), member1)).path("unreadCount").asLong()).isEqualTo(unread);
+        send(patch(NOTIFICATIONS + "/" + notice + "/read"), member2).andExpect(status().isForbidden());
+        send(patch(NOTIFICATIONS + "/" + notice + "/read"), member1).andExpect(status().isOk());
+        assertThat(data(send(get(NOTIFICATIONS), member1)).path("unreadCount").asLong()).isEqualTo(unread - 1);
+        send(patch(NOTIFICATIONS + "/read-all"), member1).andExpect(status().isOk());
+        send(get(NOTIFICATIONS).param("unreadOnly", "true"), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(0)).andExpect(jsonPath("$.data.records", hasSize(0)));
+        assertThat(number("SELECT COUNT(*) FROM sys_notification WHERE user_id = 6 AND is_read = 0")).isPositive();
+    }
+
+    @Test
+    @DisplayName("系统账号只由 ADMIN 启停且停用立即阻断现有令牌")
+    void accountStatusAndAccessControl() throws Exception {
+        String users = SYSTEM + "/users";
+        send(get(users), staff).andExpect(status().isForbidden());
+        send(get(users).param("role", "COACH").param("pageSize", "1"), admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.records", hasSize(1)))
+                .andExpect(jsonPath("$.data.records[0].passwordHash").doesNotExist());
+        send(patch(users), admin, Map.of("userId", 4, "status", "DISABLED")).andExpect(status().isOk());
+        send(get(AUTH + "/me"), coach2).andExpect(status().isUnauthorized());
+        send(post(AUTH + "/login"), null, Map.of("username", "coach2", "password", "123456"))
+                .andExpect(status().isUnauthorized());
+        send(patch(users + "/4"), admin, Map.of("status", "ACTIVE")).andExpect(status().isOk());
+        send(get(AUTH + "/me"), login("coach2")).andExpect(status().isOk());
+        send(patch(users + "/1"), admin, Map.of("status", "DISABLED")).andExpect(status().isBadRequest());
+        send(get(SYSTEM + "/audit-logs").param("action", "USER_STATUS"), admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2));
+    }
+
+    @Test
+    @DisplayName("TC-SYS-01 经营看板、净营收与可筛选的 UTF-8 BOM CSV")
+    void dashboardAndCsvExports() throws Exception {
+        jdbc.update("UPDATE course_schedule SET schedule_date = ? WHERE id = 3", time.today().toString());
+        jdbc.update("UPDATE private_training_booking SET training_date = ? WHERE id = 1", time.today().toString());
+        JsonNode before = data(send(get(DASHBOARD), staff));
+        BigDecimal previous = before.path("kpi").path("revenueThisMonth").decimalValue();
+        String description = "器材,\"饮料\"\n备注";
+        long sale = id(send(post(TRANSACTIONS + "/consume"), staff,
+                Map.of("memberId", 3, "paymentMethod", "CASH", "amount", "12.34", "itemDesc", description)));
+        send(get(DASHBOARD), member1).andExpect(status().isForbidden());
+        JsonNode overview = data(send(get(DASHBOARD), staff)
+                .andExpect(jsonPath("$.data.kpi.totalMembers").value(3))
+                .andExpect(jsonPath("$.data.kpi.activeInGymCount").value(1))
+                .andExpect(jsonPath("$.data.revenueTrend.labels", hasSize(6)))
+                .andExpect(jsonPath("$.data.newMemberTrend.data", hasSize(6)))
+                .andExpect(jsonPath("$.data.dailyRevenueTrend.labels", hasSize(30)))
+                .andExpect(jsonPath("$.data.dailyNewMemberTrend.data", hasSize(30)))
+                .andExpect(jsonPath("$.data.cardTypeDistribution", hasSize(6)))
+                .andExpect(jsonPath("$.data.popularCourses").isArray())
+                .andExpect(jsonPath("$.data.coachRanking[0].name").value("苏婉"))
+                .andExpect(jsonPath("$.data.coachRanking[0].completedLessons").value(2))
+                .andExpect(jsonPath("$.data.coachRanking[0].value").value(1.83)));
+        assertThat(overview.path("kpi").path("revenueThisMonth").decimalValue())
+                .isEqualByComparingTo(previous.add(new BigDecimal("12.34")));
+        assertThat(overview.path("revenueTrend").path("data").get(5).decimalValue())
+                .isEqualByComparingTo(previous.add(new BigDecimal("12.34")));
+        String csv = csv(send(get(EXPORTS + "/transactions.csv").param("memberId", "3")
+                .param("startDate", time.today().toString()).param("paymentMethod", "CASH"), staff));
+        assertThat(csv.split("\r\n")[0].split(",")).hasSize(11);
+        assertThat(csv).contains("\"器材,\"\"饮料\"\"\n备注\"").doesNotContain("DEMO-TX-002");
+        String members = csv(send(get(EXPORTS + "/members.csv").param("memberNo", "M20260002"), admin));
+        assertThat(members.split("\r\n")[0].split(",")).hasSize(8);
+        assertThat(members).contains("M20260002", "王芳").doesNotContain("M20260001");
+        send(post(TRANSACTIONS + "/" + sale + "/refund"), admin).andExpect(status().isOk());
+        assertThat(data(send(get(DASHBOARD), staff)).path("kpi").path("revenueThisMonth").decimalValue())
+                .isEqualByComparingTo(previous);
+    }
+
+    @Test
+    @DisplayName("TC-SYS-02 导出 SQL 实际回放新库，核对每张表、索引、外键及序列")
+    void sqlBackupRestoresAllTablesAndData(@TempDir Path restoreDirectory) throws Exception {
+        send(get(BACKUP), null).andExpect(status().isUnauthorized());
+        send(get(BACKUP), member1).andExpect(status().isForbidden());
+        send(get(BACKUP), staff).andExpect(status().isForbidden());
+
+        long note = id(send(post(ANNOUNCEMENTS), staff, Map.of("title", "备份 '标题'; --", "content", "第一行\r\n'o''k';\n最后一行")));
+        jdbc.update("UPDATE announcement SET content = CAST(X'410042E4B8AD' AS TEXT) WHERE id = 1");
+        jdbc.update("UPDATE announcement SET content = X'0001FEFF' WHERE id = 2");
+        jdbc.update("UPDATE sqlite_sequence SET seq = 1000 WHERE name = 'announcement'");
+        MockHttpServletResponse response = send(get(BACKUP), admin)
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("fitness_center_backup_")))
+                .andReturn().getResponse();
+        Path script = restoreDirectory.resolve("export.sql");
+        Files.write(script, response.getContentAsByteArray());
+        String sql = Files.readString(script, StandardCharsets.UTF_8);
+        assertThat(sql).startsWith("PRAGMA foreign_keys = OFF;\nBEGIN TRANSACTION;")
+                .contains("CREATE TABLE", "CREATE UNIQUE INDEX", "INSERT INTO", "BACKUP_EXPORT", "CAST(X'410042E4B8AD' AS TEXT)")
+                .endsWith("COMMIT;\nPRAGMA foreign_keys = ON;\n");
+
+        Path blank = restoreDirectory.resolve("restored.db");
+        assertThat(blank).doesNotExist();
+        try (Connection restored = DriverManager.getConnection("jdbc:sqlite:" + blank);
+             Statement statement = restored.createStatement()) {
+            // SQLite JDBC 的 executeLargeUpdate 交由 SQLite 执行整个脚本，包括文本中的分号和换行。
+            statement.executeLargeUpdate(sql);
+            JdbcTemplate replay = new JdbcTemplate(new SingleConnectionDataSource(restored, true));
+            for (String table : TABLES) {
+                assertThat(scalar(statement, "SELECT COUNT(*) FROM " + table))
+                        .as("还原 %s 行数", table).isEqualTo(Long.toString(number("SELECT COUNT(*) FROM " + table)));
+                String readRows = "SELECT * FROM " + table + " ORDER BY id";
+                assertThat(replay.queryForList(readRows)).as("还原 %s 数据", table)
+                        .usingRecursiveComparison().isEqualTo(jdbc.queryForList(readRows));
+            }
+            assertThat(scalar(statement, "SELECT content FROM announcement WHERE id = " + note))
+                    .isEqualTo(text("SELECT content FROM announcement WHERE id = ?", note));
+            assertThat(scalar(statement, "SELECT title FROM announcement WHERE id = " + note)).isEqualTo("备份 '标题'; --");
+            assertThat(scalar(statement, "SELECT typeof(content)||':'||hex(content) FROM announcement WHERE id = 1"))
+                    .isEqualTo("text:410042E4B8AD");
+            assertThat(scalar(statement, "SELECT typeof(content)||':'||hex(content) FROM announcement WHERE id = 2"))
+                    .isEqualTo("blob:0001FEFF");
+            String schema = """
+                    SELECT type, name, sql FROM sqlite_schema
+                    WHERE substr(name, 1, 7) <> 'sqlite_' AND sql IS NOT NULL
+                    ORDER BY type, name
+                    """;
+            assertThat(replay.queryForList(schema)).containsExactlyElementsOf(jdbc.queryForList(schema));
+            assertThat(scalar(statement, "SELECT seq FROM sqlite_sequence WHERE name = 'announcement'")).isEqualTo("1000");
+            assertThat(scalar(statement, "PRAGMA foreign_keys")).isEqualTo("1");
+            try (ResultSet errors = statement.executeQuery("PRAGMA foreign_key_check")) {
+                assertThat(errors.next()).isFalse();
+            }
+            assertThat(scalar(statement, "PRAGMA integrity_check")).isEqualTo("ok");
+            assertThat(scalar(statement, "SELECT COUNT(*) FROM audit_log WHERE action = 'BACKUP_EXPORT'")).isEqualTo("1");
+        }
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String token) throws Exception {
+        if (token != null) {
+            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        }
+        return mvc.perform(request);
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        return send(request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)), token);
+    }
+
+    private JsonNode data(ResultActions result) throws Exception {
+        byte[] response = result.andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200))
+                .andReturn().getResponse().getContentAsByteArray();
+        return json.readTree(response).path("data");
+    }
+
+    private long id(ResultActions result) throws Exception {
+        return data(result).path("id").asLong();
+    }
+
+    private String login(String username) throws Exception {
+        return login(mvc, json, username);
+    }
+
+    private static String login(MockMvc mvc, ObjectMapper json, String username) throws Exception {
+        var response = mvc.perform(post(AUTH + "/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("username", username, "password", "123456"))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return json.readTree(response.getContentAsByteArray()).path("data").path("token").asText();
+    }
+
+    private long createSlot(long coachId, String room, LocalDate date, int capacity) throws Exception {
+        return id(send(post(SCHEDULES), staff, slot(1, coachId, room, date, "09:00", "10:00", capacity)));
+    }
+
+    private Map<String, Object> slot(long courseId, long coachId, String room, LocalDate date,
+                                     String start, String end, int capacity) {
+        return Map.of("courseId", courseId, "coachId", coachId, "roomName", room, "scheduleDate", date,
+                "startTime", start, "endTime", end, "maxCapacity", capacity);
+    }
+
+    private ResultActions book(long scheduleId, String token, boolean allowWaitlist) throws Exception {
+        return send(post(BOOKINGS), token, Map.of("scheduleId", scheduleId, "allowWaitlist", allowWaitlist));
+    }
+
+    private Map<String, Object> training(long coachId, LocalDate date, String start, String end) {
+        return Map.of("coachId", coachId, "trainingDate", date, "startTime", start, "endTime", end, "trainingGoal", "增强核心稳定性");
+    }
+
+    private Map<String, Object> storedSale(String amount, String description) {
+        return Map.of("memberId", 2, "cardId", 2, "paymentMethod", "CARD_BALANCE", "amount", amount, "itemDesc", description);
+    }
+
+    private String csv(ResultActions result) throws Exception {
+        byte[] bytes = result.andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, containsString("text/csv")))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString(".csv")))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(bytes).startsWith((byte) 0xef, (byte) 0xbb, (byte) 0xbf);
+        return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
+    }
+
+    private long number(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Long.class, args);
+    }
+
+    private BigDecimal money(String sql) {
+        return jdbc.queryForObject(sql, BigDecimal.class);
+    }
+
+    private String text(String sql, Object... args) {
+        return jdbc.queryForObject(sql, String.class, args);
+    }
+
+    private String scalar(Statement statement, String sql) throws Exception {
+        try (ResultSet rows = statement.executeQuery(sql)) {
+            assertThat(rows.next()).isTrue();
+            return rows.getString(1);
+        }
+    }
+}

@@ -43,6 +43,17 @@ public interface MemberProfileMapper extends BaseMapper<MemberProfile> {
     @Select("SELECT EXISTS(SELECT 1 WHERE #{memberId} IN (" + COACH_MEMBERS + "))")
     boolean isAssignedToCoach(@Param("memberId") long memberId, @Param("coachId") long coachId);
 
+    @Select(COACH_MEMBERS + " ORDER BY member_id")
+    List<Long> findAssignedMemberIds(@Param("coachId") long coachId);
+
+    @Select("""
+            SELECT m.id FROM member_profile m JOIN sys_user u ON u.id = m.user_id
+            WHERE m.member_no = #{keyword} OR u.phone = #{keyword}
+            ORDER BY CASE WHEN m.member_no = #{keyword} THEN 0 ELSE 1 END, m.id
+            LIMIT 1
+            """)
+    Long findByCheckinKeyword(String keyword);
+
     @Select("<script>SELECT COUNT(*) " + SEARCH_FILTER + "</script>")
     long countMatching(@Param("filter") MemberSearchRequest filter, @Param("coachId") Long coachId);
 
