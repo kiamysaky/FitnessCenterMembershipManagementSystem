@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import type { Field } from '@/utils/forms'
+import MemberPicker from './MemberPicker.vue'
+
+const props = defineProps<{
+  model: Record<string, unknown>
+  fields: readonly Field[]
+  errors?: Record<string, string>
+}>()
+
+function update(field: Field, value: unknown) {
+  props.model[field.name] = value ?? undefined
+  if (props.errors) delete props.errors[field.name]
+}
+</script>
+
+<template>
+  <div class="field-grid">
+    <el-form-item v-for="field in fields" :key="field.name" :label="field.label"
+      :required="field.required" :error="errors?.[field.name]"
+      :class="{ 'field-wide': field.span || field.type === 'textarea' }">
+      <MemberPicker v-if="field.type === 'member'" :model-value="model[field.name] as number | undefined"
+        :active-only="field.activeOnly" :placeholder="field.placeholder" @update:model-value="update(field, $event)" />
+      <el-select v-else-if="field.type === 'select'" :model-value="model[field.name] as string | number | undefined"
+        :placeholder="field.placeholder || '请选择'" :clearable="field.clearable ?? !field.required"
+        filterable @update:model-value="update(field, $event === '' ? undefined : $event)">
+        <el-option v-for="option in field.options" :key="option.value" v-bind="option" />
+      </el-select>
+      <el-input-number v-else-if="field.type === 'number'" :model-value="model[field.name] as number | undefined"
+        :min="field.min" :max="field.max" :precision="field.precision" :placeholder="field.placeholder"
+        :controls="false" @update:model-value="update(field, $event)" />
+      <el-switch v-else-if="field.type === 'switch'" :model-value="Boolean(model[field.name])"
+        @update:model-value="update(field, $event)" />
+      <el-rate v-else-if="field.type === 'rating'" :model-value="Number(model[field.name] ?? 0)"
+        @update:model-value="update(field, $event)" />
+      <input v-else-if="field.type === 'date' || field.type === 'time'" :type="field.type" class="native-date field-date"
+        :aria-label="field.label" :value="model[field.name] ?? ''" :min="field.earliest" :max="field.latest"
+        @input="update(field, ($event.target as HTMLInputElement).value || undefined)" />
+      <el-input v-else :model-value="String(model[field.name] ?? '')" :type="field.type || 'text'"
+        :maxlength="field.maxLength" :minlength="field.minLength" :show-password="field.type === 'password'"
+        :rows="4" :min="field.earliest" :max="field.latest" :placeholder="field.placeholder"
+        @update:model-value="update(field, $event)" />
+    </el-form-item>
+  </div>
+</template>
