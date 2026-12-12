@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { ChatDotRound, Check, Clock, Lock, Plus } from '@element-plus/icons-vue'
+import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
+import M3ShapeBadge from '@/components/m3/M3ShapeBadge.vue'
+import OfficeRecords from '@/views/office/OfficeRecords.vue'
 import { announcementsApi, feedbackApi } from '@/api/community'
 import AnnouncementList from '@/components/AnnouncementList.vue'
 import PageHeading from '@/components/PageHeading.vue'
@@ -17,6 +21,12 @@ const isMember = auth.role === 'MEMBER'
 const canSeeFeedback = auth.isOffice || isMember
 const noticeStatus = ref<AnnouncementStatus>()
 const feedbackStatus = ref<FeedbackStatus>()
+const tabs = [{ value: 'notices', label: '场馆公告' }, { value: 'feedback', label: '意见反馈' }]
+const states = {
+  PENDING: { shape: 'Slanted', variant: 'warning', icon: Clock },
+  REPLIED: { shape: 'Clover4Leaf', variant: 'tertiary', icon: Check },
+  CLOSED: { shape: 'Squircle', variant: 'surface', icon: Lock },
+} as const
 const tab = ref('notices')
 const { data: notices, loading: noticesLoading, failed: noticesFailed, page: noticePage, pageSize: noticeSize, reload: reloadNotices, search: searchNotices } =
   usePage(paging => announcementsApi.list({ ...paging, status: auth.isOffice ? noticeStatus.value || undefined : 'PUBLISHED' }), 8)
@@ -78,28 +88,29 @@ function closeFeedback(row: FeedbackVO) {
   })
 }
 </script>
+
 <template>
-  <PageHeading :title="canSeeFeedback ? '公告与反馈' : '场馆公告'"
-    :description="auth.isOffice ? '维护场馆公告，跟进会员意见与回复。' : canSeeFeedback ? '阅读场馆公告，提交意见并查看回复。' : '查看场馆发布的最新消息。'">
+  <PageHeading :title="canSeeFeedback ? '公告与反馈' : '场馆公告'" eyebrow="Community"
+    :description="auth.isOffice ? '维护场馆公告，跟进会员意见与回复。' : isMember ? '阅读场馆公告，提交意见并查看回复。' : '查看场馆发布的最新消息。'">
     <template #actions>
-      <el-button v-if="auth.isOffice" type="primary" @click="edit()">新建公告</el-button>
-      <el-button v-if="isMember" type="primary" @click="submitFeedback">提交反馈</el-button>
+      <el-button v-if="auth.isOffice" :icon="Plus" type="primary" @click="edit()">新建公告</el-button>
+      <el-button v-if="isMember" :icon="ChatDotRound" type="primary" @click="submitFeedback">提交反馈</el-button>
     </template>
   </PageHeading>
-  <section class="section-card">
-    <el-tabs v-if="canSeeFeedback" v-model="tab">
-      <el-tab-pane label="场馆公告" name="notices" />
-      <el-tab-pane :label="isMember ? '我的反馈' : '意见反馈'" name="feedback" />
-    </el-tabs>
+  <section class="section-card office-panel portal-news">
+    <div v-if="canSeeFeedback" class="toolbar split">
+      <M3ConnectedGroup v-model="tab" :options="tabs" aria-label="公告与反馈" />
+      <el-select v-if="auth.isOffice && tab === 'notices'" v-model="noticeStatus" placeholder="全部发布状态" aria-label="公告发布状态" clearable @change="searchNotices">
+        <el-option v-for="item in choices(announcementStatuses)" :key="item.value" v-bind="item" />
+      </el-select>
+      <el-select v-if="tab === 'feedback'" v-model="feedbackStatus" placeholder="全部反馈状态" aria-label="反馈状态" clearable @change="searchFeedback">
+        <el-option v-for="item in choices(feedbackStatuses)" :key="item.value" v-bind="item" />
+      </el-select>
+    </div>
     <template v-if="tab === 'notices'">
-      <div v-if="auth.isOffice" class="toolbar">
-        <el-select v-model="noticeStatus" placeholder="全部发布状态" aria-label="公告发布状态" clearable @change="searchNotices">
-          <el-option v-for="item in choices(announcementStatuses)" :key="item.value" v-bind="item" />
-        </el-select>
-      </div>
-      <AnnouncementList :rows="notices?.records ?? []" :loading="noticesLoading" :failed="noticesFailed">
+      <AnnouncementList expressive :rows="notices?.records ?? []" :loading="noticesLoading" :failed="noticesFailed">
         <template v-if="auth.isOffice" #actions="{ row }">
-          <div class="toolbar">
+          <div class="page-actions">
             <el-tag :type="row.status === 'PUBLISHED' ? 'success' : 'info'">{{ announcementStatuses[row.status] }}</el-tag>
             <el-button text type="primary" @click="edit(row)">编辑</el-button>
             <el-button text type="primary" @click="updateNotice(row, { pinned: !row.pinned })">{{ row.pinned ? '取消置顶' : '置顶' }}</el-button>
@@ -111,30 +122,48 @@ function closeFeedback(row: FeedbackVO) {
       </AnnouncementList>
       <PagePager v-model="noticePage" :page-size="noticeSize" :total="notices?.total ?? 0" />
     </template>
-    <template v-else>
-      <div class="toolbar">
-        <el-select v-model="feedbackStatus" placeholder="全部反馈状态" aria-label="反馈状态" clearable @change="searchFeedback">
-          <el-option v-for="item in choices(feedbackStatuses)" :key="item.value" v-bind="item" />
-        </el-select>
-      </div>
-      <div v-loading="feedbackLoading">
-        <el-alert v-if="feedbackFailed" title="反馈加载失败" show-icon type="error" :closable="false" />
-        <el-empty v-else-if="!feedback?.records.length" description="暂无意见反馈" :image-size="64" />
-        <article v-for="row in feedback?.records" :key="row.id" class="record-item">
-          <div class="split">
-            <strong>{{ row.title }}</strong>
-            <el-tag :type="row.status === 'PENDING' ? 'warning' : row.status === 'REPLIED' ? 'success' : 'info'">{{ feedbackStatuses[row.status] }}</el-tag>
-          </div>
+    <template v-else-if="canSeeFeedback">
+      <OfficeRecords :loading="feedbackLoading" :failed="feedbackFailed" :empty="!feedback?.records.length"
+        :empty-text="isMember ? '你还没有符合条件的反馈' : '暂无意见反馈'" @retry="searchFeedback">
+        <article v-for="row in feedback?.records" :key="row.id" class="record-item feedback">
+          <header class="split">
+            <div class="office-label">
+              <M3ShapeBadge :shape="states[row.status].shape" :variant="states[row.status].variant" :size="52" aria-hidden="true">
+                <component :is="states[row.status].icon" />
+              </M3ShapeBadge>
+              <div>
+                <span class="eyebrow">{{ row.category }} · {{ feedbackStatuses[row.status] }}</span>
+                <h2>{{ row.title }}</h2>
+              </div>
+            </div>
+            <time>{{ timestamp(row.createdAt) }}<template v-if="auth.isOffice"> · 会员 ID {{ row.memberId }}</template></time>
+          </header>
           <p>{{ row.content }}</p>
-          <time>{{ row.category }} · {{ timestamp(row.createdAt) }}<template v-if="auth.isOffice"> · 会员 ID {{ row.memberId }}</template></time>
-          <div v-if="row.replyContent" class="feedback-reply"><strong>场馆回复</strong><p>{{ row.replyContent }}</p><time>{{ timestamp(row.repliedAt) }}</time></div>
-          <div v-if="auth.isOffice && row.status !== 'CLOSED'" class="toolbar stack-gap">
-            <el-button v-if="row.status === 'PENDING'" type="primary" @click="reply(row)">回复反馈</el-button>
+          <section v-if="row.replyContent" class="response">
+            <header class="split"><strong>场馆回复</strong><time>{{ timestamp(row.repliedAt) }}</time></header>
+            <p>{{ row.replyContent }}</p>
+          </section>
+          <div v-if="auth.isOffice && row.status !== 'CLOSED'" class="page-actions stack-gap">
+            <el-button v-if="row.status === 'PENDING'" type="primary" :icon="ChatDotRound" @click="reply(row)">回复反馈</el-button>
             <el-button v-else @click="closeFeedback(row)">关闭反馈</el-button>
           </div>
         </article>
-      </div>
+      </OfficeRecords>
       <PagePager v-model="feedbackPage" :page-size="feedbackSize" :total="feedback?.total ?? 0" />
     </template>
   </section>
 </template>
+
+<style scoped>
+.feedback h2 { font: var(--md-sys-typescale-title-medium-emphasized) }
+.response {
+  margin: 14px 0 0 clamp(8px, 5cqi, 60px);
+  padding: 16px;
+  border-radius: 6px 22px 22px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.response p { color: inherit; margin-bottom: 0 }
+.response time { color: inherit }
+.feedback .page-actions { justify-content: flex-end }
+</style>

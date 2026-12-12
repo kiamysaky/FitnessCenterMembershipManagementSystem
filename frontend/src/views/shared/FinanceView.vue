@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { Download, Search, Wallet, RefreshLeft, Tickets } from '@element-plus/icons-vue'
+import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
+import M3ShapeBadge from '@/components/m3/M3ShapeBadge.vue'
+import { statusOptions } from '@/views/office/filters'
+import OfficeRecords from '@/views/office/OfficeRecords.vue'
 import { financeApi } from '@/api/operations'
 import DataTable, { type Column } from '@/components/DataTable.vue'
 import MemberPicker from '@/components/MemberPicker.vue'
 import PageHeading from '@/components/PageHeading.vue'
 import PagePager from '@/components/PagePager.vue'
 import { useAuthStore } from '@/stores/auth'
-import { paymentMethods, transactionStatuses, transactionTypes } from '@/types/enums'
+import { paymentMethods, transactionStatuses, transactionTypes, type TransactionType } from '@/types/enums'
 import type { ConsumeRequest, ReasonRequest, TransactionSearchRequest } from '@/types/requests'
 import type { TransactionVO } from '@/types/responses'
 import { money, timestamp } from '@/utils/format'
@@ -14,6 +19,9 @@ import { amountRule, choices, idRule, openForm, runAction } from '@/utils/forms'
 import { usePage } from '@/utils/query'
 
 const auth = useAuthStore()
+const types = statusOptions(transactionTypes, '全部交易')
+const type = ref<TransactionType | ''>('')
+watch(type, applyFilters)
 const form = reactive<TransactionSearchRequest>({})
 const applied = ref<TransactionSearchRequest>({})
 const { data, loading, failed, page, pageSize, reload, search } = usePage(paging => financeApi.list({ ...applied.value, ...paging }))
@@ -21,21 +29,21 @@ const columns: Column<TransactionVO>[] = [
   { key: 'txNo', label: '流水号', width: 171 },
   ...(auth.isOffice ? [{ key: 'memberId', label: '会员 ID', width: 78 } as const] : []),
   { key: 'txType', label: '交易类型', width: 138, format: row => transactionTypes[row.txType] },
-  { key: 'amount', label: '金额', format: row => (row.txType === 'REFUND' ? '−' : '') + money(row.amount) },
+  { key: 'amount', label: '金额', width: 132, custom: true },
   { key: 'paymentMethod', label: '支付方式', format: row => paymentMethods[row.paymentMethod] },
   { key: 'status', label: '状态', tags: transactionStatuses }, { key: 'itemDesc', label: '项目 / 说明', width: 120 },
   { key: 'createdAt', label: '交易时间', width: 147, format: row => timestamp(row.createdAt) },
 ]
 function applyFilters() {
   applied.value = {
-    ...form, txType: form.txType || undefined, status: form.status || undefined, paymentMethod: form.paymentMethod || undefined,
+    ...form, txType: type.value || undefined, status: form.status || undefined, paymentMethod: form.paymentMethod || undefined,
     startDate: form.startDate || undefined, endDate: form.endDate || undefined,
   }
   void search()
 }
 function consume() {
   openForm<ConsumeRequest>({
-    title: '登记消费收银', initial: { memberId: form.memberId, paymentMethod: 'CARD_BALANCE' },
+    title: '登记消费收银', submitLabel: '确认收银', initial: { memberId: form.memberId, paymentMethod: 'CARD_BALANCE' },
     fields: body => [
       { name: 'memberId', label: '会员', type: 'member', activeOnly: true, required: true, span: true },
       { name: 'paymentMethod', label: '支付方式', type: 'select', options: choices(paymentMethods), required: true },
@@ -64,20 +72,21 @@ function refund(row: TransactionVO) {
   })
 }
 </script>
+
 <template>
-  <PageHeading :title="auth.isOffice ? '收银与财务' : '消费账单'"
-    :description="auth.isOffice ? '登记储值、商品和器材消费，查询并导出财务流水。' : '查询开卡、续费、消费和退款记录。'">
+  <PageHeading :title="auth.isOffice ? '收银与财务' : '消费账单'" :eyebrow="auth.isOffice ? 'Transactions' : 'My bills'"
+    :description="auth.isOffice ? '登记储值、商品和器材消费，按查询条件导出财务流水。' : '查看个人开卡、续费、消费与退款明细。'">
     <template v-if="auth.isOffice" #actions>
-      <el-button @click="runAction(() => financeApi.exportCsv(applied))">导出财务 CSV</el-button>
-      <el-button type="primary" @click="consume">登记消费</el-button>
+      <el-button :icon="Download" @click="runAction(() => financeApi.exportCsv(applied))">导出财务 CSV</el-button>
+      <el-button :icon="Wallet" type="primary" @click="consume">登记消费</el-button>
     </template>
   </PageHeading>
-  <section class="section-card">
+  <section class="section-card office-panel">
+    <div class="toolbar">
+      <M3ConnectedGroup v-model="type" :options="types" aria-label="交易类型" />
+    </div>
     <form class="toolbar" @submit.prevent="applyFilters">
       <MemberPicker v-if="auth.isOffice" v-model="form.memberId" />
-      <el-select v-model="form.txType" class="compact" placeholder="全部交易类型" aria-label="交易类型" clearable>
-        <el-option v-for="item in choices(transactionTypes)" :key="item.value" v-bind="item" />
-      </el-select>
       <el-select v-model="form.paymentMethod" class="compact" placeholder="全部支付方式" aria-label="支付方式" clearable>
         <el-option v-for="item in choices(paymentMethods)" :key="item.value" v-bind="item" />
       </el-select>
@@ -86,13 +95,44 @@ function refund(row: TransactionVO) {
       </el-select>
       <input v-model="form.startDate" class="native-date" type="date" aria-label="交易起始日期" :max="form.endDate" />
       <input v-model="form.endDate" class="native-date" type="date" aria-label="交易截止日期" :min="form.startDate" />
-      <el-button native-type="submit" :loading="loading">查询</el-button>
+      <el-button :icon="Search" type="primary" native-type="submit" :loading="loading">查询</el-button>
     </form>
-    <DataTable :rows="data?.records ?? []" :columns="columns" :loading="loading" :failed="failed" :action-width="106">
+    <DataTable v-if="auth.isOffice" :rows="data?.records ?? []" :columns="columns" :loading="loading" :failed="failed" :action-width="106">
+      <template #custom="{ row }">
+        <strong class="amount" :class="{ refund: row.txType === 'REFUND' }">{{ row.txType === 'REFUND' ? '−' : '' }}{{ money(row.amount) }}</strong>
+      </template>
       <template v-if="auth.isAdmin" #actions="{ row }">
         <el-button v-if="row.status === 'SUCCESS' && row.txType !== 'REFUND'" text type="danger" @click="refund(row)">审批退款</el-button>
       </template>
     </DataTable>
+    <OfficeRecords v-else :loading="loading" :failed="failed" :empty="!data?.records.length" empty-text="暂无账单记录" @retry="reload">
+      <article v-for="row in data?.records" :key="row.id" class="record-item split">
+        <div class="office-label">
+          <M3ShapeBadge :shape="row.txType === 'REFUND' ? 'Clover4Leaf' : 'Squircle'"
+            :variant="row.txType === 'REFUND' ? 'tertiary' : 'tonal'" :size="52" aria-hidden="true">
+            <RefreshLeft v-if="row.txType === 'REFUND'" /><Tickets v-else />
+          </M3ShapeBadge>
+          <div>
+            <h2>{{ transactionTypes[row.txType] }} · {{ paymentMethods[row.paymentMethod] }}</h2>
+            <p v-if="row.itemDesc">{{ row.itemDesc }}</p>
+            <time>{{ timestamp(row.createdAt) }} · {{ row.txNo }}</time>
+          </div>
+        </div>
+        <div class="page-actions">
+          <el-tag :type="row.status === 'SUCCESS' ? 'success' : 'info'">{{ transactionStatuses[row.status] }}</el-tag>
+          <strong class="amount" :class="{ refund: row.txType === 'REFUND' }">{{ row.txType === 'REFUND' ? '退款 ' : '' }}{{ money(row.amount) }}</strong>
+        </div>
+      </article>
+    </OfficeRecords>
     <PagePager v-model="page" :page-size="pageSize" :total="data?.total ?? 0" />
   </section>
 </template>
+
+<style scoped>
+.amount { font-variant-numeric: tabular-nums; white-space: nowrap }
+.refund { color: var(--md-sys-color-success) }
+.record-item .amount { font: var(--md-sys-typescale-title-large-emphasized) }
+.record-item .office-label { flex: 1 1 280px }
+.record-item .page-actions { margin-inline-start: auto; justify-content: flex-end }
+.record-item h2 { font: var(--md-sys-typescale-title-medium-emphasized) }
+</style>

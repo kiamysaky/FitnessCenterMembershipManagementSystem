@@ -226,6 +226,12 @@ button { -webkit-tap-highlight-color: transparent }
 }
 .office-drawer.el-drawer { border-radius: 32px 0 0 32px }
 .office-drawer .el-drawer__title { overflow-wrap: anywhere }
+.portal-news .record-item { border-radius: 28px; padding: clamp(16px, 2vw, 24px) }
+.portal-news .record-item:has(> header > .shape-badge.tertiary) {
+  background-color: color-mix(in srgb, var(--md-sys-color-tertiary-container) 54%, var(--panel));
+}
+.portal-news .record-item > header strong { font: var(--md-sys-typescale-title-medium-emphasized); min-width: 0 }
+.portal-news .record-item > header .el-tag { flex: none }
 @container (width < 520px) {
   .office-panel .toolbar .el-input, .office-panel .toolbar .el-select { width: 100%; flex: 1 1 165px }
   .office-panel .connected button { flex-grow: 1; padding-inline: 10px }
