@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import M3WavyProgress from './m3/M3WavyProgress.vue'
 import { ElMessage } from 'element-plus'
 import { bookingsApi } from '@/api/courses'
 import { useAuthStore } from '@/stores/auth'
@@ -58,6 +59,10 @@ function cancel(row: CourseBookingVO) {
 }
 </script>
 <template>
+  <section class="capacity">
+    <div class="split"><strong>{{ schedule.roomName }}</strong><span>已预约 {{ schedule.bookedCount }} / {{ schedule.maxCapacity }} 人</span></div>
+    <M3WavyProgress :value="schedule.bookedCount" :max="schedule.maxCapacity" aria-label="团课预约进度" />
+  </section>
   <div class="toolbar">
     <el-select v-model="status" placeholder="全部预约状态" aria-label="预约状态" clearable @change="search">
       <el-option v-for="item in choices(bookingStatuses)" :key="item.value" v-bind="item" />
@@ -75,3 +80,7 @@ function cancel(row: CourseBookingVO) {
   </DataTable>
   <PagePager v-model="page" :page-size="pageSize" :total="data?.total ?? 0" />
 </template>
+<style scoped>
+.capacity { padding: 16px; margin-bottom: 16px; background: var(--panel); border-radius: 24px; font: var(--md-sys-typescale-body-medium) }
+.capacity .split { margin-bottom: 8px }
+</style>

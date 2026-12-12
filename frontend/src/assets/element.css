@@ -1,0 +1,214 @@
+/* 弹出层由 Element Plus 传送到 body，主题映射放在根节点。 */
+:root {
+  --el-font-family: var(--md-font-plain);
+  --el-color-white: var(--panel);
+  --el-color-black: var(--ink);
+  --el-bg-color-page: var(--md-sys-color-surface);
+  --el-bg-color: var(--panel);
+  --el-bg-color-overlay: var(--panel);
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink);
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: var(--muted);
+  --el-text-color-disabled: var(--md-sys-color-outline);
+  --el-border-radius-base: 14px;
+  --el-border-radius-small: 10px;
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--md-sys-color-surface-container-highest);
+  --el-border-color-lighter: var(--md-sys-color-surface-container-high);
+  --el-border-color-extra-light: var(--md-sys-color-surface-container);
+  --el-border-color-dark: var(--md-sys-color-outline);
+  --el-border-color-darker: var(--md-sys-color-outline);
+  --el-fill-color-blank: var(--panel);
+  --el-fill-color-lighter: var(--md-sys-color-surface-container-low);
+  --el-fill-color-extra-light: var(--md-sys-color-surface);
+  --el-fill-color-light: var(--md-sys-color-surface-container);
+  --el-fill-color: var(--md-sys-color-surface-container-high);
+  --el-fill-color-dark: var(--md-sys-color-surface-container-highest);
+  --el-fill-color-darker: var(--line);
+  --el-mask-color: color-mix(in srgb, var(--panel) 78%, transparent);
+  --el-mask-color-extra-light: color-mix(in srgb, var(--panel) 42%, transparent);
+  --el-overlay-color: var(--md-sys-color-scrim);
+  --el-overlay-color-light: var(--md-sys-color-scrim);
+  --el-overlay-color-lighter: var(--md-sys-color-scrim);
+  --el-box-shadow: 0 12px 36px var(--soft-shadow);
+  --el-box-shadow-light: 0 6px 24px var(--soft-shadow);
+  --el-box-shadow-lighter: var(--el-box-shadow-light);
+  --el-box-shadow-dark: var(--el-box-shadow);
+  --el-component-size: var(--control-height);
+  --el-transition-function-ease-in-out-bezier: var(--md-motion-effects-default);
+  --el-color-primary: var(--md-sys-color-primary);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--el-color-primary) 88%, var(--ink));
+  --el-color-primary-light-3: color-mix(in srgb, var(--el-color-primary) 85%, var(--panel));
+  --el-color-primary-light-5: color-mix(in srgb, var(--el-color-primary) 54%, var(--panel));
+  --el-color-primary-light-7: color-mix(in srgb, var(--el-color-primary) 30%, var(--panel));
+  --el-color-primary-light-8: var(--md-sys-color-primary-container);
+  --el-color-primary-light-9: color-mix(in srgb, var(--md-sys-color-primary-container) 72%, var(--panel));
+  --el-color-success: var(--md-sys-color-success);
+  --el-color-success-dark-2: color-mix(in srgb, var(--el-color-success) 88%, var(--ink));
+  --el-color-success-light-3: color-mix(in srgb, var(--el-color-success) 85%, var(--panel));
+  --el-color-success-light-5: color-mix(in srgb, var(--el-color-success) 54%, var(--panel));
+  --el-color-success-light-7: color-mix(in srgb, var(--el-color-success) 30%, var(--panel));
+  --el-color-success-light-8: var(--md-sys-color-success-container);
+  --el-color-success-light-9: color-mix(in srgb, var(--md-sys-color-success-container) 72%, var(--panel));
+  --el-color-warning: var(--md-sys-color-warning);
+  --el-color-warning-dark-2: color-mix(in srgb, var(--el-color-warning) 88%, var(--ink));
+  --el-color-warning-light-3: color-mix(in srgb, var(--el-color-warning) 85%, var(--panel));
+  --el-color-warning-light-5: color-mix(in srgb, var(--el-color-warning) 54%, var(--panel));
+  --el-color-warning-light-7: color-mix(in srgb, var(--el-color-warning) 30%, var(--panel));
+  --el-color-warning-light-8: var(--md-sys-color-warning-container);
+  --el-color-warning-light-9: color-mix(in srgb, var(--md-sys-color-warning-container) 72%, var(--panel));
+  --el-color-danger: var(--md-sys-color-error);
+  --el-color-danger-dark-2: color-mix(in srgb, var(--el-color-danger) 88%, var(--ink));
+  --el-color-danger-light-3: color-mix(in srgb, var(--el-color-danger) 85%, var(--panel));
+  --el-color-danger-light-5: color-mix(in srgb, var(--el-color-danger) 54%, var(--panel));
+  --el-color-danger-light-7: color-mix(in srgb, var(--el-color-danger) 30%, var(--panel));
+  --el-color-danger-light-8: var(--md-sys-color-error-container);
+  --el-color-danger-light-9: color-mix(in srgb, var(--md-sys-color-error-container) 72%, var(--panel));
+  --el-color-error: var(--md-sys-color-error);
+  --el-color-error-dark-2: color-mix(in srgb, var(--el-color-error) 88%, var(--ink));
+  --el-color-error-light-3: color-mix(in srgb, var(--el-color-error) 85%, var(--panel));
+  --el-color-error-light-5: color-mix(in srgb, var(--el-color-error) 54%, var(--panel));
+  --el-color-error-light-7: color-mix(in srgb, var(--el-color-error) 30%, var(--panel));
+  --el-color-error-light-8: var(--md-sys-color-error-container);
+  --el-color-error-light-9: color-mix(in srgb, var(--md-sys-color-error-container) 72%, var(--panel));
+  --el-color-info: var(--md-sys-color-secondary);
+  --el-color-info-dark-2: color-mix(in srgb, var(--el-color-info) 88%, var(--ink));
+  --el-color-info-light-3: color-mix(in srgb, var(--el-color-info) 85%, var(--panel));
+  --el-color-info-light-5: color-mix(in srgb, var(--el-color-info) 54%, var(--panel));
+  --el-color-info-light-7: color-mix(in srgb, var(--el-color-info) 30%, var(--panel));
+  --el-color-info-light-8: var(--md-sys-color-secondary-container);
+  --el-color-info-light-9: color-mix(in srgb, var(--md-sys-color-secondary-container) 72%, var(--panel));
+}
+
+.el-button {
+  --el-button-bg-color: var(--md-sys-color-secondary-container);
+  --el-button-text-color: var(--md-sys-color-on-secondary-container);
+  --el-button-hover-bg-color: var(--md-sys-color-primary-container);
+  --el-button-hover-text-color: var(--md-sys-color-on-primary-container);
+  --el-button-active-bg-color: var(--el-button-hover-bg-color);
+  height: var(--control-height);
+  min-width: 36px;
+  border: none;
+  padding-inline: 16px;
+  border-radius: 999px;
+  font: var(--md-sys-typescale-label-large-emphasized);
+  transition: transform var(--spatial-fast), border-radius var(--spatial-fast), background-color var(--effects-fast), color var(--effects-fast);
+}
+.el-button--primary { --button-fill: var(--md-sys-color-primary); --button-ink: var(--md-sys-color-on-primary) }
+.el-button--success { --button-fill: var(--md-sys-color-success); --button-ink: var(--md-sys-color-on-success) }
+.el-button--warning { --button-fill: var(--md-sys-color-warning); --button-ink: var(--md-sys-color-on-warning) }
+.el-button--danger { --button-fill: var(--md-sys-color-error); --button-ink: var(--md-sys-color-on-error) }
+.el-button--info { --button-fill: var(--md-sys-color-secondary); --button-ink: var(--md-sys-color-on-secondary) }
+.el-button:is(.el-button--primary,.el-button--warning,.el-button--success,.el-button--danger,.el-button--info):not(.is-plain) {
+  --el-button-bg-color: var(--button-fill);
+  --el-button-text-color: var(--button-ink);
+  --el-button-hover-text-color: var(--button-ink);
+  --el-button-active-text-color: var(--button-ink);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--button-fill) 92%, var(--ink));
+  --el-button-active-bg-color: var(--el-button-hover-bg-color);
+}
+.el-button.is-text:not(.is-disabled), .el-button.is-link:not(.is-disabled) { color: var(--button-fill, var(--ink)) }
+.el-button.is-plain:not(.is-disabled) { color: var(--button-fill, var(--ink)); background: var(--el-fill-color-light) }
+.el-button.is-disabled:not(.is-text) { background: var(--el-fill-color); color: var(--el-text-color-disabled) }
+.el-button--small { height: 36px; padding-inline: 12px }
+.el-button--large { height: 56px; padding-inline: 24px }
+.el-button[data-size="xs"] { height: 32px; padding-inline: 12px; position: relative }
+.el-button[data-size="xs"]::after { content: ''; position: absolute; inset: -2px 0 }
+.el-button[data-size="l"] { height: 96px; padding-inline: 48px }
+.el-button[data-size="xl"] { height: 136px; padding-inline: 64px }
+.el-button:enabled:active { border-radius: 12px; transform: scale(.96) }
+:is(.business-table,.toolbar,.page-actions,.dialog-actions,.week-control) .el-button + .el-button { margin-left: 0 }
+.business-table .el-button.is-text { padding-inline: 5px; height: 36px; font-size: 13px }
+.el-badge__content { color: var(--md-sys-color-on-error) }
+.el-tag { border: 0; border-radius: 999px; font-weight: 650; padding-inline: 10px }
+.el-tag.el-tag--primary { --el-tag-bg-color: var(--md-sys-color-primary-container); --el-tag-text-color: var(--md-sys-color-on-primary-container) }
+.el-tag.el-tag--success { --el-tag-bg-color: var(--md-sys-color-success-container); --el-tag-text-color: var(--md-sys-color-on-success-container) }
+.el-tag.el-tag--warning { --el-tag-bg-color: var(--md-sys-color-warning-container); --el-tag-text-color: var(--md-sys-color-on-warning-container) }
+.el-tag.el-tag--danger { --el-tag-bg-color: var(--md-sys-color-error-container); --el-tag-text-color: var(--md-sys-color-on-error-container) }
+.el-tag.el-tag--error { --el-tag-bg-color: var(--md-sys-color-error-container); --el-tag-text-color: var(--md-sys-color-on-error-container) }
+.el-tag.el-tag--info { --el-tag-bg-color: var(--md-sys-color-secondary-container); --el-tag-text-color: var(--md-sys-color-on-secondary-container) }
+
+.el-table.business-table {
+  --el-table-bg-color: var(--md-sys-color-surface-container-low);
+  --el-table-tr-bg-color: var(--el-table-bg-color);
+  --el-table-header-bg-color: var(--md-sys-color-surface-container);
+  --el-table-header-text-color: var(--muted);
+  --el-table-row-hover-bg-color: var(--md-sys-color-secondary-container);
+  --el-table-border-color: var(--md-sys-color-surface-container);
+  font-size: 13px;
+}
+.business-table .el-scrollbar__bar.is-horizontal { bottom: 3px; left: 18px; right: 18px; height: 6px }
+.business-table .el-scrollbar__thumb { background-color: var(--md-sys-color-primary); opacity: .34 }
+.business-table .el-scrollbar__thumb:hover { opacity: .65 }
+.business-table .el-table__inner-wrapper::before { display: none }
+.business-table .el-table__cell { padding-block: 10px }
+.business-table th.el-table__cell { padding-block: 13px }
+.business-table .el-table__body td { transition: background-color var(--effects-fast) }
+.business-table .el-table__empty-block { min-height: 104px }
+.el-pagination.is-background :is(button,.el-pager li) { min-width: 36px; height: 36px; border-radius: 50%; transition: background-color var(--effects-fast), color var(--effects-fast), transform var(--spatial-fast) }
+.el-pagination.is-background .el-pager li.is-active { color: var(--md-sys-color-on-primary) }
+.el-pagination.is-background .el-pager li:active { transform: scale(.94) }
+
+.el-form-item__label { font-weight: 600; color: var(--ink) }
+.el-form-item { margin-bottom: 21px }
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner, .native-date {
+  min-height: var(--control-height);
+  border: none;
+  border-radius: 14px;
+  padding-inline: 13px;
+  background-color: var(--md-sys-color-surface-container-low);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 65%, transparent);
+  transition: background-color var(--effects-fast), box-shadow var(--effects-fast);
+}
+.native-date { min-width: 0; max-width: 100%; color: var(--ink); font: var(--md-sys-typescale-body-medium) }
+:is(.el-input__wrapper,.el-select__wrapper).is-focused, .el-input__wrapper.is-focus, .el-textarea__inner:focus, .native-date:focus {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  box-shadow: inset 0 0 0 2px var(--el-color-primary);
+}
+.el-textarea .el-input__count { background: transparent }
+.el-select-dropdown__item, .el-dropdown-menu__item { min-height: var(--control-height); line-height: var(--control-height); border-radius: 12px }
+.el-dropdown-menu, .el-select-dropdown__list { padding: 6px }
+.el-dropdown-menu__item:not(.is-disabled):focus, .el-select-dropdown__item.is-hovering { color: var(--md-sys-color-on-secondary-container); background-color: var(--md-sys-color-secondary-container) }
+.el-popper.is-light { border: 0; border-radius: 20px; background-color: var(--panel); box-shadow: var(--el-box-shadow-light) }
+.el-popper.is-dark { border: 0; background: var(--md-sys-color-inverse-surface); color: var(--md-sys-color-inverse-on-surface); border-radius: 12px }
+.el-switch .el-switch__action { transition: left var(--spatial-fast), width var(--spatial-fast), background-color var(--effects-fast); background: var(--md-sys-color-on-primary) }
+.el-switch:not(.is-checked) .el-switch__action { background: var(--muted) }
+.el-switch .el-switch__core { transition: background-color var(--effects-fast), border-color var(--effects-fast) }
+.el-checkbox__input.is-checked .el-checkbox__inner::after { border-color: var(--md-sys-color-on-primary) }
+.el-rate { --el-rate-fill-color: var(--md-sys-color-warning); --el-rate-void-color: var(--line) }
+.el-tabs { --el-tabs-header-height: var(--control-height) }
+.el-tabs__nav-wrap::after { height: 1px; background-color: var(--el-fill-color) }
+.el-tabs__item { font: var(--md-sys-typescale-label-large-emphasized); color: var(--muted); transition: color var(--effects-fast) }
+.el-tabs__item.is-active { color: var(--el-color-primary) }
+.el-tabs__active-bar { height: 4px; border-radius: 999px; transition: transform var(--spatial), width var(--spatial), background-color var(--effects-fast) }
+.el-loading-mask { border-radius: inherit }
+.el-alert, .el-message { border-radius: 18px; max-width: 96vw }
+.el-dialog, .el-message-box {
+  --el-dialog-bg-color: var(--md-sys-color-surface-container-high);
+  --el-dialog-padding-primary: clamp(18px, 4vw, 28px);
+  --el-dialog-border-radius: 32px;
+  background: var(--el-dialog-bg-color);
+  border: none;
+  border-radius: 32px;
+  max-width: 96vw;
+}
+.el-message-box { padding: 24px }
+.el-dialog__title, .el-drawer__title { color: var(--ink); font: var(--md-sys-typescale-title-large-emphasized) }
+.el-drawer {
+  --el-drawer-bg-color: var(--md-sys-color-surface-container-high);
+  --el-drawer-padding-primary: clamp(14px, 3vw, 24px);
+  transition: transform var(--spatial), background-color var(--effects);
+  border-radius: 28px 0 0 28px;
+}
+.el-drawer.ltr { border-radius: 0 28px 28px 0 }
+.el-drawer__header { margin-bottom: 0 }
+.el-dialog__headerbtn, .el-drawer__close-btn { min-height: 36px; min-width: 36px; border-radius: 50% }
+.dialog-fade-enter-active { animation: modal-fade-in var(--md-duration-default-spatial) var(--md-motion-effects-default) }
+.dialog-fade-enter-active .el-overlay-dialog { animation: dialog-arrive var(--spatial) }
+.dialog-fade-leave-active { animation: modal-fade-out var(--effects-fast) }
+.dialog-fade-leave-active .el-overlay-dialog { animation: none }
+@keyframes dialog-arrive { from { transform: translateY(22px) scale(.96) } to { transform: none } }
+
+.platform-mobile :is(.el-button,.el-tabs__item,.el-pagination button,.el-pager li,.el-dialog__headerbtn,.el-drawer__close-btn) { min-height: 48px; min-width: 48px }
+.platform-mobile .el-checkbox { min-height: 48px }
