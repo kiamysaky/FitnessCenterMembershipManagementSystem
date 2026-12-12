@@ -12,7 +12,7 @@ const columns = computed<Column<CardAlertVO>[]>(() => [
   { key: 'cardNo', label: '卡号', width: 134 },
   ...(props.showMember ? [{ key: 'memberId', label: '会员 ID', width: 75 } as const] : []),
   { key: 'cardType', label: '卡型', format: row => cardTypes[row.cardType], width: 80 },
-  { key: 'alertTypes', label: '预警', width: 125, format: row => row.alertTypes.map(type => cardAlertTypes[type]).join(' / ') },
+  { key: 'alertTypes', label: '预警', width: 125 },
   ...(props.compact ? [] : [
     { key: 'endDate', label: '到期日期' },
     { key: 'remainingDays', label: '剩余天数' },
@@ -23,6 +23,18 @@ const columns = computed<Column<CardAlertVO>[]>(() => [
 const { page, pageSize, visible } = useLocalPage(computed(() => props.rows), 8)
 </script>
 <template>
-  <DataTable :rows="visible" :columns="columns" :loading="loading" :failed="failed" empty-text="暂无会员卡预警" />
+  <DataTable :rows="visible" :columns="columns" :loading="loading" :failed="failed" empty-text="暂无会员卡预警">
+    <template #cell="{ row, column }">
+      <div v-if="column.key === 'alertTypes'" class="alerts">
+        <el-tag v-for="type in row.alertTypes" :key="type" type="warning" size="small">{{ cardAlertTypes[type] }}</el-tag>
+      </div>
+      <strong v-else-if="column.key === 'cardNo'">{{ row.cardNo }}</strong>
+      <span v-else>{{ column.format ? column.format(row) : (row[column.key] ?? '—') }}</span>
+    </template>
+  </DataTable>
   <PagePager v-if="!compact" v-model="page" :total="rows.length" :page-size="pageSize" />
 </template>
+<style scoped>
+.alerts { display: flex; gap: 4px; flex-wrap: wrap }
+strong { font-variant-numeric: tabular-nums }
+</style>

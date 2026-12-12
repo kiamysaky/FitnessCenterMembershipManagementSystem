@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
+import M3LoadingIndicator from './m3/M3LoadingIndicator.vue'
 import { membersApi } from '@/api/members'
 import DataTable, { type Column } from '@/components/DataTable.vue'
 import PagePager from '@/components/PagePager.vue'
@@ -14,6 +15,7 @@ const props = defineProps<{ memberId: number; editable?: boolean }>()
 const { data, loading, failed, reload } = useQuery(() => membersApi.metrics(props.memberId))
 const records = computed(() => data.value ?? [])
 const { page, pageSize, visible } = useLocalPage(records)
+watch(() => props.memberId, () => { page.value = 1; void reload() })
 const columns: Column<BodyMetricVO>[] = [
   { key: 'recordDate', label: '记录日期' }, { key: 'heightCm', label: '身高（cm）' },
   { key: 'weightKg', label: '体重（kg）' }, { key: 'bmi', label: 'BMI' },
@@ -41,12 +43,13 @@ function addMetric() {
 }
 </script>
 <template>
-  <section class="section-card" v-loading="loading">
+  <section class="section-card" :aria-busy="loading">
     <div class="split"><h2 class="section-title">体测趋势</h2><el-button v-if="editable" type="primary" @click="addMetric">录入体测</el-button></div>
-    <BodyMetricChart :records="records" />
+    <M3LoadingIndicator v-if="loading" class="load-center" contained />
+    <BodyMetricChart v-else-if="!failed" :records="records" />
   </section>
   <section class="section-card">
-    <h2 class="section-title">历史体测</h2>
+    <h2 class="section-title">历史体测 <el-tag v-if="!loading && !failed">{{ records.length }} 条</el-tag></h2>
     <DataTable :rows="visible" :columns="columns" :failed="failed" :loading="loading" />
     <PagePager v-model="page" :total="records.length" :page-size="pageSize" />
   </section>
