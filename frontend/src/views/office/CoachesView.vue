@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { Plus, Refresh } from '@element-plus/icons-vue'
+import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
+import OfficeRecords from './OfficeRecords.vue'
+import CoachRating from './CoachRating.vue'
+import { statusOptions, views } from './filters'
+import { computed, ref, watch } from 'vue'
 import { coachesApi } from '@/api/coaching'
 import { systemApi } from '@/api/system'
 import DataTable, { type Column } from '@/components/DataTable.vue'
@@ -15,14 +20,18 @@ import { useLocalPage, useQuery } from '@/utils/query'
 
 type CoachForm = Omit<CoachRequest, 'account'> & Partial<RegisterRequest> & { mode?: 'new' | 'existing' }
 const auth = useAuthStore()
-const status = ref<CoachStatus>()
+const view = ref('grid')
+const status = ref<CoachStatus | ''>('')
+const statuses = statusOptions(coachStatuses)
+const specialties = (value: string) => value.split(/[,，、;；/｜|\n]+/).map(item => item.trim()).filter(Boolean)
 const { data, loading, failed, reload } = useQuery(() => coachesApi.list(status.value || undefined))
 const rows = computed(() => data.value ?? [])
 const { page, pageSize, visible } = useLocalPage(rows)
+watch(status, () => { page.value = 1; void reload() })
 const columns: Column<CoachVO>[] = [
-  { key: 'coachNo', label: '工号' }, { key: 'realName', label: '姓名' }, { key: 'specialty', label: '专长', width: 155 },
-  { key: 'certification', label: '资质证书', width: 145 }, { key: 'hourlyRate', label: '课时费', format: row => money(row.hourlyRate) },
-  { key: 'avgRating', label: '平均评分', format: row => row.avgRating > 0 ? row.avgRating + ' 星' : '暂无评分' },
+  { key: 'coachNo', label: '工号' }, { key: 'realName', label: '姓名' }, { key: 'specialty', label: '专长', width: 176, custom: true },
+  { key: 'certification', label: '资质证书', width: 145 }, { key: 'hourlyRate', label: '参考课时费', width: 124, format: row => money(row.hourlyRate) },
+  { key: 'avgRating', label: '平均评分', custom: true, width: 135 },
   { key: 'status', label: '状态', tags: coachStatuses }, { key: 'bio', label: '简介', width: 145 },
 ]
 const details: Fields<CoachForm> = [
@@ -73,19 +82,51 @@ function edit(row?: CoachVO) {
 }
 </script>
 <template>
-  <PageHeading title="教练档案" description="查看教练专长、资质、课时费与评价。">
-    <template #actions><el-button v-if="auth.isAdmin" type="primary" @click="edit()">新建教练</el-button></template>
+  <PageHeading title="教练档案" eyebrow="Coaching team" description="查看教练专长、资质、参考课时费与会员评分。">
+    <template #actions><el-button v-if="auth.isAdmin" type="primary" :icon="Plus" @click="edit()">新建教练</el-button></template>
   </PageHeading>
-  <section class="section-card">
+  <section class="section-card office-panel">
     <div class="toolbar">
-      <el-select v-model="status" placeholder="全部状态" aria-label="教练状态" clearable @change="reload">
-        <el-option v-for="item in choices(coachStatuses)" :key="item.value" v-bind="item" />
-      </el-select>
-      <el-button :loading="loading" @click="reload">刷新</el-button>
+      <div class="page-actions">
+        <M3ConnectedGroup v-model="status" aria-label="教练状态" :options="statuses" />
+        <el-button :icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
+      </div>
+      <M3ConnectedGroup v-model="view" aria-label="教练视图" :options="views" />
     </div>
-    <DataTable :rows="visible" :columns="columns" :loading="loading" :failed="failed">
+    <OfficeRecords v-if="view === 'grid'" :loading="loading" :failed="failed" :empty="!rows.length" empty-text="暂无匹配教练" @retry="reload">
+      <div class="office-grid">
+        <article v-for="row in visible" :key="row.id" class="office-tile">
+          <header class="split">
+            <div><small>{{ row.coachNo }}</small><h2>{{ row.realName || '未填写姓名' }}</h2></div>
+            <CoachRating :score="row.avgRating" />
+          </header>
+          <div class="office-chips">
+            <span v-for="(item, index) in specialties(row.specialty)" :key="index">{{ item }}</span>
+          </div>
+          <div v-if="row.certification"><small>资质证书</small>{{ row.certification }}</div>
+          <p v-if="row.bio">{{ row.bio }}</p>
+          <footer class="split">
+            <div><small>参考课时费</small><strong>{{ money(row.hourlyRate) }}</strong></div>
+            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{ coachStatuses[row.status] }}</el-tag>
+            <el-button v-if="auth.isAdmin" @click="edit(row)">编辑</el-button>
+          </footer>
+        </article>
+      </div>
+    </OfficeRecords>
+    <DataTable v-else :rows="visible" :columns="columns" :loading="loading" :failed="failed" :action-width="85">
+      <template #custom="{ row, column }">
+        <CoachRating v-if="column.key === 'avgRating'" :score="row.avgRating" compact />
+        <div v-else class="office-chips">
+          <span v-for="(item, index) in specialties(row.specialty)" :key="index">{{ item }}</span>
+        </div>
+      </template>
       <template v-if="auth.isAdmin" #actions="{ row }"><el-button text type="primary" @click="edit(row)">编辑</el-button></template>
     </DataTable>
     <PagePager v-model="page" :total="rows.length" :page-size="pageSize" />
   </section>
 </template>
+<style scoped>
+.office-tile small { margin-bottom: 4px }
+.office-tile strong { font: var(--md-sys-typescale-title-large-emphasized); color: var(--md-sys-color-primary) }
+.office-chips > span { white-space: normal }
+</style>

@@ -3,6 +3,7 @@ export interface Column<T> {
   key: Extract<keyof T, string>
   label: string
   width?: number
+  custom?: boolean
   tags?: Record<string, string>
   format?: (row: T) => string | number
 }
@@ -40,7 +41,8 @@ function tagType(value: unknown) {
       <el-table-column v-for="column in columns" :key="column.key" :label="column.label"
         :min-width="column.width || 108" show-overflow-tooltip>
         <template #default="{ row }: { row: T }">
-          <slot v-if="$slots.cell" name="cell" :row="row" :column="column" />
+          <slot v-if="column.custom && $slots.custom" name="custom" :row="row" :column="column" />
+          <slot v-else-if="$slots.cell" name="cell" :row="row" :column="column" />
           <el-tag v-else-if="column.tags" :type="tagType(row[column.key])" effect="light">
             {{ column.tags[String(row[column.key])] ?? row[column.key] ?? '—' }}
           </el-tag>

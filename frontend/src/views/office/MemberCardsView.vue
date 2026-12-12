@@ -3,11 +3,16 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { cardsApi, plansApi } from '@/api/cards'
 import CardAlertTable from '@/components/CardAlertTable.vue'
-import DataTable, { type Column } from '@/components/DataTable.vue'
+import { CreditCard, Plus, Refresh, Wallet } from '@element-plus/icons-vue'
+import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
+import M3ShapeBadge from '@/components/m3/M3ShapeBadge.vue'
+import M3WavyProgress from '@/components/m3/M3WavyProgress.vue'
+import OfficeRecords from './OfficeRecords.vue'
+import { statusOptions } from './filters'
 import MemberPicker from '@/components/MemberPicker.vue'
 import PageHeading from '@/components/PageHeading.vue'
 import PagePager from '@/components/PagePager.vue'
-import { cardStatuses, cardTypes, externalPayments } from '@/types/enums'
+import { cardStatuses, cardTypes, externalPayments, type CardStatus } from '@/types/enums'
 import type { OpenCardRequest, ReasonRequest, RenewCardRequest } from '@/types/requests'
 import type { CardPlanVO, MemberCardVO } from '@/types/responses'
 import { money } from '@/utils/format'
@@ -20,15 +25,15 @@ watch(() => route.query.tab, value => { tab.value = value === 'alerts' ? 'alerts
 const memberId = ref<number>()
 const { data, loading, failed, reload } = useQuery(() => cardsApi.list(memberId.value))
 const { data: alerts, loading: alertsLoading, failed: alertsFailed, reload: reloadAlerts } = useQuery(() => cardsApi.alerts(memberId.value))
-const rows = computed(() => data.value ?? [])
+const tabs = computed(() => [
+  { value: 'cards', label: '全部持卡' },
+  { value: 'alerts', label: '到期与低余额预警' + (alerts.value && !alertsFailed.value ? '（' + alerts.value.length + '）' : '') },
+])
+const status = ref<CardStatus | ''>('')
+const statuses = statusOptions(cardStatuses, '全部状态')
+const rows = computed(() => (data.value ?? []).filter(row => !status.value || row.status === status.value))
 const { page, pageSize, visible } = useLocalPage(rows)
-const columns: Column<MemberCardVO>[] = [
-  { key: 'cardNo', label: '卡号', width: 140 }, { key: 'memberId', label: '会员 ID', width: 75 },
-  { key: 'cardType', label: '卡型', format: row => cardTypes[row.cardType] },
-  { key: 'endDate', label: '到期日', format: row => row.endDate || '长期' },
-  { key: 'remainingTimes', label: '剩余次数' }, { key: 'balance', label: '储值余额', format: row => money(row.balance) },
-  { key: 'status', label: '状态', tags: cardStatuses },
-]
+watch([memberId, status], () => { page.value = 1 })
 function refresh() { return Promise.all([reload(), reloadAlerts()]) }
 watch(memberId, refresh)
 const planOption = (row: CardPlanVO) => ({ value: row.id, label: row.planName + ' · ' + money(row.price) })
@@ -78,26 +83,87 @@ function unfreeze(row: MemberCardVO) {
 }
 </script>
 <template>
-  <PageHeading title="会员卡务" description="办理开卡与续费，跟进到期、余次和余额预警。">
-    <template #actions><el-button type="primary" @click="openCard">办理开卡</el-button></template>
+  <PageHeading title="会员卡务" eyebrow="Member cards" description="办理开卡与续费，跟进到期、余次和余额预警。">
+    <template #actions><el-button type="primary" :icon="Plus" @click="openCard">办理开卡</el-button></template>
   </PageHeading>
-  <section class="section-card">
-    <div class="toolbar"><MemberPicker v-model="memberId" /><el-button :loading="loading || alertsLoading" @click="refresh">刷新</el-button></div>
-    <el-tabs v-model="tab">
-      <el-tab-pane label="会员卡" name="cards">
-        <DataTable :rows="visible" :columns="columns" :loading="loading" :failed="failed" :action-width="214">
-          <template #actions="{ row }">
-            <el-button v-if="!['FROZEN', 'LOST'].includes(row.status)" text type="primary" @click="renew(row)">{{ row.cardType === 'STORED_VALUE' ? '充值' : '续费 / 加次' }}</el-button>
+  <section class="section-card office-panel">
+    <div class="toolbar split">
+      <M3ConnectedGroup v-model="tab" :options="tabs" aria-label="卡务视图" />
+      <div class="toolbar office-search">
+        <MemberPicker v-model="memberId" />
+        <el-button :icon="Refresh" :loading="loading || alertsLoading" @click="refresh">刷新</el-button>
+      </div>
+    </div>
+    <template v-if="tab === 'cards'">
+      <M3ConnectedGroup v-model="status" class="statuses" :options="statuses" aria-label="会员卡状态" />
+      <OfficeRecords :loading="loading" :failed="failed" :empty="!rows.length" empty-text="暂无匹配会员卡" @retry="reload">
+        <article v-for="row in visible" :key="row.id" class="card-row">
+          <header class="office-label">
+            <M3ShapeBadge :shape="row.cardType === 'STORED_VALUE' ? 'Squircle' : 'Cookie6Sided'"
+              :variant="row.status === 'ACTIVE' ? 'tonal' : 'surface'" aria-hidden="true">
+              <Wallet v-if="row.cardType === 'STORED_VALUE'" /><CreditCard v-else />
+            </M3ShapeBadge>
+            <div>
+              <strong>{{ row.cardNo }}</strong>
+              <small class="office-meta">{{ cardTypes[row.cardType] }} · 会员 ID {{ row.memberId }}</small>
+            </div>
+          </header>
+          <div>
+            <el-tag :type="row.status === 'ACTIVE' ? 'success' : row.status === 'LOST' ? 'danger' : 'warning'">
+              {{ cardStatuses[row.status] }}
+            </el-tag>
+            <small class="office-meta">{{ row.endDate ? row.endDate + ' 到期' : '长期有效' }}</small>
+          </div>
+          <div v-if="row.cardType === 'TIMES' || row.cardType === 'PRIVATE_PACKAGE'">
+            剩余 <strong>{{ row.remainingTimes }}</strong> / {{ row.totalTimes }} 次
+            <M3WavyProgress v-if="row.totalTimes > 0" :value="row.remainingTimes" :max="row.totalTimes" :aria-label="row.cardNo + ' 余次占比'" />
+          </div>
+          <div v-else-if="row.cardType === 'STORED_VALUE'">
+            <span class="office-meta">储值余额</span><strong class="balance">{{ money(row.balance) }}</strong>
+          </div>
+          <div v-else><span class="office-meta">生效日期</span>{{ row.startDate }}</div>
+          <div class="page-actions">
+            <el-button v-if="!['FROZEN', 'LOST'].includes(row.status)" @click="renew(row)">{{ row.cardType === 'STORED_VALUE' ? '充值' : '续费 / 加次' }}</el-button>
             <el-button v-if="row.status === 'ACTIVE'" text type="warning" @click="restrict(row, false)">冻结</el-button>
             <el-button v-if="row.status === 'FROZEN'" text type="primary" @click="unfreeze(row)">解冻</el-button>
             <el-button v-if="['ACTIVE', 'FROZEN'].includes(row.status)" text type="danger" @click="restrict(row, true)">挂失补卡</el-button>
-          </template>
-        </DataTable>
-        <PagePager v-model="page" :total="rows.length" :page-size="pageSize" />
-      </el-tab-pane>
-      <el-tab-pane :label="'预警（' + (alerts?.length ?? 0) + '）'" name="alerts">
-        <CardAlertTable :rows="alerts ?? []" :loading="alertsLoading" :failed="alertsFailed" show-member />
-      </el-tab-pane>
-    </el-tabs>
+          </div>
+        </article>
+      </OfficeRecords>
+      <PagePager v-model="page" :total="rows.length" :page-size="pageSize" />
+    </template>
+    <CardAlertTable v-else :key="memberId" :rows="alerts ?? []" :loading="alertsLoading" :failed="alertsFailed" show-member />
   </section>
 </template>
+
+<style scoped>
+.statuses { margin-bottom: 18px }
+.card-row {
+  display: grid;
+  grid-template-columns: minmax(195px, 1.4fr) 1fr 1fr minmax(245px, auto);
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: 24px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.card-row + .card-row { margin-top: 8px }
+.card-row strong { font: var(--md-sys-typescale-title-medium-emphasized) }
+.card-row .balance { font: var(--md-sys-typescale-title-large-emphasized); color: var(--md-sys-color-primary) }
+.office-meta { margin-top: 4px }
+.page-actions { justify-content: flex-end; gap: 2px }
+.page-actions .is-text { padding-inline: 8px }
+@container (width < 830px) {
+  .card-row { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .page-actions { justify-content: flex-start }
+}
+@container (width < 520px) {
+  .statuses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .statuses :deep(button) { padding-inline: 4px; border-radius: 10px }
+  .statuses :deep(button[aria-pressed="true"]) { border-radius: 999px }
+  .card-row { grid-template-columns: 1fr; gap: 10px }
+  .page-actions:empty { display: none }
+}
+</style>

@@ -28,7 +28,7 @@ function update(field: Field, value: unknown) {
         <el-option v-for="option in field.options" :key="option.value" v-bind="option" />
       </el-select>
       <el-input-number v-else-if="field.type === 'number'" :model-value="model[field.name] as number | undefined"
-        :min="field.min" :max="field.max" :precision="field.precision" :placeholder="field.placeholder"
+        :min="field.min" :max="field.max" :precision="field.precision" :step="10 ** -(field.precision ?? 0)" :placeholder="field.placeholder"
         :controls="false" @update:model-value="update(field, $event)" />
       <el-switch v-else-if="field.type === 'switch'" :model-value="Boolean(model[field.name])"
         @update:model-value="update(field, $event)" />

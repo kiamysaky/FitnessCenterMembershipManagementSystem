@@ -5,7 +5,7 @@ import { timestamp } from '@/utils/format'
 import M3LoadingIndicator from './m3/M3LoadingIndicator.vue'
 import M3ShapeBadge from './m3/M3ShapeBadge.vue'
 
-defineProps<{ rows: readonly AnnouncementVO[]; loading?: boolean; failed?: boolean }>()
+defineProps<{ rows: readonly AnnouncementVO[]; loading?: boolean; failed?: boolean; expressive?: boolean }>()
 </script>
 <template>
   <div :aria-busy="loading">
@@ -15,7 +15,7 @@ defineProps<{ rows: readonly AnnouncementVO[]; loading?: boolean; failed?: boole
     <template v-else>
       <article v-for="row in rows" :key="row.id" class="record-item">
         <header>
-          <M3ShapeBadge :shape="row.pinned ? 'Sunny' : 'Squircle'" :variant="row.pinned ? 'tertiary' : 'tonal'"
+          <M3ShapeBadge :shape="row.pinned ? (expressive ? 'SoftBurst' : 'Sunny') : 'Squircle'" :variant="row.pinned ? 'tertiary' : 'tonal'"
             :size="36" aria-hidden="true"><Promotion /></M3ShapeBadge>
           <strong>{{ row.title }}</strong>
           <el-tag v-if="row.pinned" size="small">置顶</el-tag>
