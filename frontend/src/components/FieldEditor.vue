@@ -35,7 +35,7 @@ function update(field: Field, value: unknown) {
       <div v-else-if="field.type === 'rating'" class="rating">
         <el-rate :model-value="Number(model[field.name] ?? 0)" :aria-label="field.label"
           @update:model-value="update(field, $event)" />
-        <M3ShapeBadge v-if="model[field.name]" :shape="Number(model[field.name]) === 5 ? 'Sunny' : 'Cookie12Sided'"
+        <M3ShapeBadge v-if="model[field.name]" shape="Sunny"
           variant="warning" :size="40">{{ model[field.name] }}</M3ShapeBadge>
       </div>
       <input v-else-if="field.type === 'date' || field.type === 'time'" :type="field.type" class="native-date field-date"
