@@ -19,7 +19,7 @@ function close() {
         <h2 :id="titleId">{{ activeForm?.title }}</h2>
       </header>
     </template>
-    <el-form v-if="activeForm" label-position="top" @submit.prevent="activeForm.submit()">
+    <el-form v-if="activeForm" :model="activeForm.model" label-position="top" @submit.prevent="activeForm.submit()">
       <FieldEditor :model="activeForm.model" :fields="activeForm.fields" :errors="activeForm.errors" />
       <div class="dialog-actions">
         <el-button :disabled="formBusy" @click="close">返回</el-button>

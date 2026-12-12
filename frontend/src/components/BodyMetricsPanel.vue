@@ -46,7 +46,10 @@ function addMetric() {
   <section class="section-card" :aria-busy="loading">
     <div class="split"><h2 class="section-title">体测趋势</h2><el-button v-if="editable" type="primary" @click="addMetric">录入体测</el-button></div>
     <M3LoadingIndicator v-if="loading" class="load-center" contained />
-    <BodyMetricChart v-else-if="!failed" :records="records" />
+    <template v-else-if="!failed">
+      <slot v-if="records.length" name="summary" :latest="records[records.length - 1]" />
+      <BodyMetricChart :records="records" />
+    </template>
   </section>
   <section class="section-card">
     <h2 class="section-title">历史体测 <el-tag v-if="!loading && !failed">{{ records.length }} 条</el-tag></h2>

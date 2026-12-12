@@ -2,7 +2,10 @@
 import { reactive, ref } from 'vue'
 import { systemApi } from '@/api/system'
 import DataTable, { type Column } from '@/components/DataTable.vue'
-import PageHeading from '@/components/PageHeading.vue'
+import { Download, Finished, Search } from '@element-plus/icons-vue'
+import M3PolygonButton from '@/components/m3/M3PolygonButton.vue'
+import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
+import M3LoadingIndicator from '@/components/m3/M3LoadingIndicator.vue'
 import PagePager from '@/components/PagePager.vue'
 import { useAuthStore } from '@/stores/auth'
 import { accountStatuses, roles } from '@/types/enums'
@@ -14,6 +17,14 @@ import { usePage } from '@/utils/query'
 
 const auth = useAuthStore()
 const tab = ref('accounts')
+const tabs = [{ value: 'accounts', label: '账号启停管理' }, { value: 'audit', label: '关键操作审计日志' }]
+const exportState = ref<'idle' | 'loading' | 'done' | 'failed'>('idle')
+const feedback = {
+  idle: '包含建表语句与业务数据，请妥善保管下载文件。',
+  loading: '正在生成 SQL 备份…',
+  done: '已开始下载 .sql 文件，本次导出已记入审计日志。',
+  failed: '导出失败，请稍后重试。',
+}
 const accountFilter = reactive<AccountFilter>({})
 const auditFilter = reactive<AuditLogFilter>({})
 const { data: accounts, loading: accountsLoading, failed: accountsFailed, page: accountPage, pageSize: accountSize, reload: reloadAccounts, search: searchAccounts } =
@@ -41,48 +52,76 @@ function toggle(row: AccountVO) {
   })
 }
 function backup() {
-  void runAction(async () => { await systemApi.backup(); await reloadAudits() }, { success: '已开始下载 SQL 备份' })
+  if (!auth.isAdmin || exportState.value === 'loading') return
+  void runAction(async () => {
+    exportState.value = 'loading'
+    try {
+      await systemApi.backup()
+      exportState.value = 'done'
+    } catch {
+      exportState.value = 'failed'
+      return
+    }
+    await reloadAudits()
+  })
 }
 </script>
 <template>
-  <PageHeading title="系统治理" description="维护账号状态、追溯关键操作、导出数据库备份。" />
-  <section class="section-card">
-    <el-tabs v-model="tab">
-      <el-tab-pane label="账号管理" name="accounts">
-        <form class="toolbar" @submit.prevent="searchAccounts">
-          <el-input v-model="accountFilter.keyword" placeholder="姓名 / 用户名 / 手机号" aria-label="搜索账号" clearable />
-          <el-select v-model="accountFilter.role" placeholder="全部角色" aria-label="账号角色" clearable>
-            <el-option v-for="item in choices(roles)" :key="item.value" v-bind="item" />
-          </el-select>
-          <el-select v-model="accountFilter.status" placeholder="全部状态" aria-label="账号状态" clearable>
-            <el-option v-for="item in choices(accountStatuses)" :key="item.value" v-bind="item" />
-          </el-select>
-          <el-button native-type="submit" :loading="accountsLoading">查询</el-button>
-        </form>
-        <DataTable :rows="accounts?.records ?? []" :columns="accountColumns" :loading="accountsLoading" :failed="accountsFailed" :action-width="105">
-          <template #actions="{ row }">
-            <el-tag v-if="row.id === auth.user?.id" type="info">当前账号</el-tag>
-            <el-button v-else text :type="row.status === 'ACTIVE' ? 'danger' : 'primary'" @click="toggle(row)">{{ row.status === 'ACTIVE' ? '停用' : '启用' }}</el-button>
-          </template>
-        </DataTable>
-        <PagePager v-model="accountPage" :page-size="accountSize" :total="accounts?.total ?? 0" />
-      </el-tab-pane>
-      <el-tab-pane label="审计日志" name="audit">
-        <form class="toolbar" @submit.prevent="searchAudits">
-          <el-input v-model="auditFilter.module" placeholder="模块，如 MEMBER_CARD" aria-label="审计模块" clearable />
-          <el-input v-model="auditFilter.action" placeholder="操作，如 FREEZE_CARD" aria-label="审计操作" clearable />
-          <input v-model="auditFilter.startDate" class="native-date" type="date" aria-label="审计起始日期" :max="auditFilter.endDate" />
-          <input v-model="auditFilter.endDate" class="native-date" type="date" aria-label="审计截止日期" :min="auditFilter.startDate" />
-          <el-button native-type="submit" :loading="auditsLoading">查询</el-button>
-        </form>
-        <DataTable :rows="audits?.records ?? []" :columns="auditColumns" :loading="auditsLoading" :failed="auditsFailed" />
-        <PagePager v-model="auditPage" :page-size="auditSize" :total="audits?.total ?? 0" />
-      </el-tab-pane>
-      <el-tab-pane label="数据库备份" name="backup">
-        <h2 class="section-title">SQLite 数据库备份</h2>
-        <p class="section-note">导出标准 .sql 文件，包含建表语句与业务数据。课程设计演示时可直接下载此文件，在独立的 SQLite 数据库中导入核验。</p>
-        <el-button type="primary" @click="backup">下载 .sql 备份</el-button>
-      </el-tab-pane>
-    </el-tabs>
+  <header class="office-hero">
+    <div>
+      <span class="eyebrow">系统治理 · SQLite</span>
+      <h1>数据库备份</h1>
+      <p role="status">{{ feedback[exportState] }}</p>
+    </div>
+    <div class="download">
+      <M3PolygonButton idle-shape="Squircle" hover-shape="SoftBurst" active-shape="SoftBurst"
+        :active="exportState === 'loading'" :disabled="exportState === 'loading'" variant="primary" size="lg"
+        aria-label="下载 .sql 备份" title="下载 .sql 备份" @click="backup">
+        <M3LoadingIndicator v-if="exportState === 'loading'" :size="28" contained />
+        <Finished v-else-if="exportState === 'done'" />
+        <Download v-else />
+      </M3PolygonButton>
+      <span>导出 .sql</span>
+    </div>
+  </header>
+  <section class="section-card office-panel">
+    <div class="toolbar"><M3ConnectedGroup v-model="tab" :options="tabs" aria-label="系统管理视图" /></div>
+    <template v-if="tab === 'accounts'">
+      <form class="toolbar" @submit.prevent="searchAccounts">
+        <el-input v-model="accountFilter.keyword" placeholder="姓名 / 用户名 / 手机号" aria-label="搜索账号" clearable />
+        <el-select v-model="accountFilter.role" placeholder="全部角色" aria-label="账号角色" clearable>
+          <el-option v-for="item in choices(roles)" :key="item.value" v-bind="item" />
+        </el-select>
+        <el-select v-model="accountFilter.status" placeholder="全部状态" aria-label="账号状态" clearable>
+          <el-option v-for="item in choices(accountStatuses)" :key="item.value" v-bind="item" />
+        </el-select>
+        <el-button :icon="Search" native-type="submit" :loading="accountsLoading">查询</el-button>
+      </form>
+      <DataTable :rows="accounts?.records ?? []" :columns="accountColumns" :loading="accountsLoading" :failed="accountsFailed" :action-width="105">
+        <template #actions="{ row }">
+          <el-tag v-if="row.id === auth.user?.id" type="info">当前账号</el-tag>
+          <el-button v-else text :type="row.status === 'ACTIVE' ? 'danger' : 'primary'" @click="toggle(row)">{{ row.status === 'ACTIVE' ? '停用' : '启用' }}</el-button>
+        </template>
+      </DataTable>
+      <PagePager v-model="accountPage" :page-size="accountSize" :total="accounts?.total ?? 0" />
+    </template>
+    <template v-else>
+      <form class="toolbar" @submit.prevent="searchAudits">
+        <el-input v-model="auditFilter.module" placeholder="模块，如 MEMBER_CARD" aria-label="审计模块" clearable />
+        <el-input v-model="auditFilter.action" placeholder="操作，如 FREEZE_CARD" aria-label="审计操作" clearable />
+        <input v-model="auditFilter.startDate" class="native-date" type="date" aria-label="审计起始日期" :max="auditFilter.endDate" />
+        <input v-model="auditFilter.endDate" class="native-date" type="date" aria-label="审计截止日期" :min="auditFilter.startDate" />
+        <el-button :icon="Search" native-type="submit" :loading="auditsLoading">查询</el-button>
+      </form>
+      <DataTable :rows="audits?.records ?? []" :columns="auditColumns" :loading="auditsLoading" :failed="auditsFailed" />
+      <PagePager v-model="auditPage" :page-size="auditSize" :total="audits?.total ?? 0" />
+    </template>
   </section>
 </template>
+
+<style scoped>
+.office-hero { background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container) }
+.download { display: grid; place-items: center; gap: 6px; font: var(--md-sys-typescale-label-large-emphasized) }
+.download .poly-button { --size: 84px }
+.office-panel > .toolbar { margin-bottom: 24px }
+</style>

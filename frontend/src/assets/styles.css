@@ -153,3 +153,80 @@ button { -webkit-tap-highlight-color: transparent }
   .platform-mobile .page-actions { width: 100% }
   .platform-mobile .page-actions > .el-button { flex-grow: 1 }
 }
+
+/* 管理与前台共用的业务面板。按可用空间换行，窄窗仍保留全部操作。 */
+.office-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: clamp(20px, 3vw, 38px);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-radius: 32px;
+  overflow-wrap: anywhere;
+  transition: color var(--effects), background-color var(--effects);
+}
+.office-hero h1 { font: var(--md-sys-typescale-display-small-emphasized); font-size: clamp(25px, 3vw, 36px); letter-spacing: -.035em }
+.office-hero .eyebrow { color: inherit; display: block; margin-bottom: 4px }
+.office-hero p { margin-top: 6px; font: var(--md-sys-typescale-body-medium) }
+.office-panel { container-type: inline-size }
+:is(.office-panel, .office-hero, .office-drawer) .connected { max-width: 100%; flex-wrap: wrap }
+:is(.office-panel, .office-hero, .office-drawer) .connected button { padding-inline: clamp(10px, 1.2vw, 16px); overflow-wrap: anywhere }
+.office-panel .toolbar.office-search {
+  flex: 0 1 320px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.office-panel .office-search :is(.el-input, .el-select) { flex: 1 1 auto; min-width: 0 }
+:is(.office-panel, .office-drawer) .business-table {
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--md-sys-color-secondary-container) 32%, var(--panel));
+}
+:is(.office-panel, .office-drawer) .el-button.is-text:not(.is-disabled) {
+  color: color-mix(in srgb, var(--button-fill, var(--ink)) 85%, var(--ink));
+}
+.office-panel > .toolbar { gap: 12px; margin-bottom: 20px }
+.office-panel .toolbar .el-select { max-width: 100% }
+.office-panel .toolbar .compact { width: min(152px, 100%) }
+.office-panel .toolbar > .page-actions { flex: 1 1 auto; min-width: 0 }
+.office-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(275px, 100%), 1fr)) }
+.office-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(16px, 2cqi, 24px);
+  border-radius: 28px;
+  background-color: var(--md-sys-color-surface-container-low);
+  overflow-wrap: anywhere;
+  transition: background-color var(--effects), transform var(--spatial);
+}
+.office-tile h2 { font: var(--md-sys-typescale-title-large-emphasized) }
+.office-tile p { white-space: pre-wrap; color: var(--muted); line-height: 1.65 }
+.office-tile small, .office-meta { display: block; color: var(--muted); font: var(--md-sys-typescale-label-medium) }
+.office-tile footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); gap: 4px }
+.office-tile footer .el-button { padding-inline: 10px }
+.office-tile .shape-badge { transition: transform var(--spatial) }
+.office-tile:hover .shape-badge { transform: scale(1.06) rotate(-4deg) }
+.office-label { display: flex; gap: 8px; align-items: center; min-width: 0 }
+.office-label > div { min-width: 0 }
+.office-label .shape-content { white-space: nowrap }
+.office-chips { display: flex; gap: 6px; flex-wrap: wrap }
+.office-chips > span {
+  padding: 6px 11px;
+  border-radius: 12px;
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font: var(--md-sys-typescale-label-medium-emphasized);
+  overflow-wrap: anywhere;
+}
+.office-drawer.el-drawer { border-radius: 32px 0 0 32px }
+.office-drawer .el-drawer__title { overflow-wrap: anywhere }
+@container (width < 520px) {
+  .office-panel .toolbar .el-input, .office-panel .toolbar .el-select { width: 100%; flex: 1 1 165px }
+  .office-panel .connected button { flex-grow: 1; padding-inline: 10px }
+}
