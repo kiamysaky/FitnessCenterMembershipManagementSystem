@@ -3,6 +3,7 @@ package com.fitness;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitness.common.BusinessTime;
+import com.fitness.config.SqliteConfig;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,8 +41,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -52,7 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 使用独立的 SQLite 文件和真实请求验收 TASK-002 的事务、角色权限和数据备份。 */
+/** 使用独立的 SQLite 文件和真实请求验收业务事务、角色权限和数据备份。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 class BusinessBackendIntegrationTest {
@@ -73,9 +78,14 @@ class BusinessBackendIntegrationTest {
     private static final String EXPORTS = API + "/exports";
     private static final String SYSTEM = API + "/system";
     private static final String BACKUP = SYSTEM + "/backup/sql";
-    private static final List<String> TABLES = List.of("sys_user", "member_profile", "coach_profile", "body_metric_record",
+    private static final String STORES = API + "/stores";
+    private static final String EQUIPMENTS = STORES + "/{id}/equipments";
+    private static final String EQUIPMENT_STATUS = API + "/equipments/{id}/status";
+    private static final List<String> CORE_TABLES = List.of("sys_user", "member_profile", "coach_profile", "body_metric_record",
             "card_plan", "member_card", "course", "course_schedule", "course_booking", "private_training_booking",
             "checkin_record", "finance_transaction", "announcement", "sys_notification", "feedback_record", "audit_log");
+    private static final List<String> TABLES = Stream.concat(CORE_TABLES.stream(),
+            Stream.of("gym_store", "gym_equipment")).toList();
 
     @TempDir
     static Path testDirectory;
@@ -508,6 +518,130 @@ class BusinessBackendIntegrationTest {
     }
 
     @Test
+    @Transactional
+    @DisplayName("老库补建门店表，按开关补数且重复启动保留原业务记录和设备状态")
+    void upgradesStoreTablesWithoutReplayingCoreSeeds(@Autowired PlatformTransactionManager transactions) throws Exception {
+        jdbc.update("UPDATE member_profile SET points = 777 WHERE id = 1");
+        var before = CORE_TABLES.stream().map(table -> jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"))
+                .toList();
+        jdbc.execute("DROP TABLE gym_equipment");
+        jdbc.execute("DROP TABLE gym_store");
+        var args = new DefaultApplicationArguments();
+        new SqliteConfig().databaseInitializer(jdbc.getDataSource(), jdbc, transactions, false).run(args);
+        assertThat(number("SELECT COUNT(*) FROM gym_store")).isZero();
+        assertThat(number("SELECT COUNT(*) FROM gym_equipment")).isZero();
+
+        initializer.run(args);
+        assertThat(number("SELECT COUNT(*) FROM gym_store WHERE status = 'OPEN'")).isEqualTo(2);
+        assertThat(number("SELECT COUNT(*) FROM gym_equipment")).isEqualTo(12);
+        assertThat(jdbc.queryForList("SELECT name FROM pragma_index_info('idx_gym_equipment_store_status') ORDER BY seqno",
+                String.class)).containsExactly("store_id", "status");
+        jdbc.update("UPDATE gym_equipment SET status = 'MAINTENANCE' WHERE id = 1");
+        initializer.run(args);
+        assertThat(text("SELECT status FROM gym_equipment WHERE id = 1")).isEqualTo("MAINTENANCE");
+        assertThat(jdbc.queryForList("PRAGMA foreign_key_check")).isEmpty();
+        for (int i = 0; i < CORE_TABLES.size(); i++) {
+            String table = CORE_TABLES.get(i);
+            assertThat(jdbc.queryForList("SELECT * FROM " + table + " ORDER BY id"))
+                    .as("升级前后 %s 数据", table).isEqualTo(before.get(i));
+        }
+    }
+
+    @Test
+    @DisplayName("四种角色可查看各门店实时汇总，签到人数仅计入主店")
+    void storesSummarizeAttendanceAndEquipment() throws Exception {
+        send(get(STORES), null).andExpect(status().isUnauthorized());
+        send(get(EQUIPMENTS, 1), null).andExpect(status().isUnauthorized());
+        for (String token : List.of(member1, coach1, staff, admin)) {
+            JsonNode stores = data(send(get(STORES), token));
+            assertThat(stores.size()).isEqualTo(2);
+            JsonNode main = stores.get(0);
+            assertThat(main.get("id").asLong()).isEqualTo(1);
+            assertThat(main.get("storeName").asText()).isEqualTo("光谷核心旗舰店");
+            assertThat(main.get("currentInGymCount").asLong()).isEqualTo(1);
+            assertThat(main.get("availableEquipments").asLong()).isEqualTo(3);
+            assertThat(main.get("inUseEquipments").asLong()).isEqualTo(2);
+            assertThat(main.get("maintenanceEquipments").asLong()).isEqualTo(1);
+            assertThat(main.get("occupancyRate").decimalValue()).isEqualByComparingTo("33.3");
+            assertThat(stores.get(1).get("id").asLong()).isEqualTo(2);
+            assertThat(stores.get(1).get("currentInGymCount").asLong()).isZero();
+            assertThat(stores.get(1).get("occupancyRate").decimalValue()).isEqualByComparingTo("16.7");
+            for (JsonNode store : stores) {
+                assertThat(store.get("totalEquipments").asLong()).isEqualTo(6).isEqualTo(
+                        store.get("availableEquipments").asLong() + store.get("inUseEquipments").asLong()
+                                + store.get("maintenanceEquipments").asLong());
+            }
+            assertThat(data(send(get(EQUIPMENTS, 1), token)).get("store")).isEqualTo(main);
+        }
+        send(post(CHECKINS + "/3/out"), staff).andExpect(status().isOk());
+        send(get(STORES), member1).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].currentInGymCount").value(0));
+    }
+
+    @Test
+    @DisplayName("分区和状态可单独或组合筛选，摘要始终统计全店，空门店占用率为零")
+    void filtersEquipmentWithinStore() throws Exception {
+        send(get(EQUIPMENTS, 1).param("zoneName", "有氧区"), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.equipments[*].id", contains(1, 2)));
+        send(get(EQUIPMENTS, 1).param("status", "IN_USE"), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.equipments[*].id", contains(2, 5)));
+        send(get(EQUIPMENTS, 1).param("zoneName", "有氧区").param("status", "AVAILABLE"), coach1)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.store.totalEquipments").value(6))
+                .andExpect(jsonPath("$.data.equipments", hasSize(1)))
+                .andExpect(jsonPath("$.data.equipments[0].equipmentCode").value("GG-001"))
+                .andExpect(jsonPath("$.data.equipments[0].storeId").value(1));
+        send(get(EQUIPMENTS, 999), admin).andExpect(status().isNotFound());
+        send(get(EQUIPMENTS, 2).param("status", "BROKEN"), member1).andExpect(status().isBadRequest());
+        jdbc.update("DELETE FROM gym_equipment WHERE store_id = 2");
+        send(get(EQUIPMENTS, 2), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.store.totalEquipments").value(0))
+                .andExpect(jsonPath("$.data.store.occupancyRate").value(0.0))
+                .andExpect(jsonPath("$.data.equipments", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("前台和管理员切换设备状态，立即更新占用率并记录经办人")
+    void equipmentUpdatesRefreshSummaryAndAudit() throws Exception {
+        String old = "2020-01-01T00:00:00+08:00";
+        jdbc.update("UPDATE gym_equipment SET updated_at = ? WHERE id = 1", old);
+        JsonNode item = data(send(patch(EQUIPMENT_STATUS, 1), staff, Map.of("status", "IN_USE", "remark", "正在使用")));
+        assertThat(item.get("status").asText()).isEqualTo("IN_USE");
+        assertThat(item.get("remark").asText()).isEqualTo("正在使用");
+        assertThat(item.get("updatedAt").asText()).isNotEqualTo(old)
+                .isEqualTo(text("SELECT updated_at FROM gym_equipment WHERE id = 1"));
+        send(get(STORES), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].availableEquipments").value(2))
+                .andExpect(jsonPath("$.data[0].inUseEquipments").value(3))
+                .andExpect(jsonPath("$.data[0].occupancyRate").value(50.0));
+        send(patch(EQUIPMENT_STATUS, 1), admin, Map.of("status", "AVAILABLE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
+        send(get(STORES), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].inUseEquipments").value(2))
+                .andExpect(jsonPath("$.data[0].occupancyRate").value(33.3));
+        assertThat(jdbc.queryForList("""
+                SELECT operator_id FROM audit_log WHERE module = 'STORE' AND action = 'EQUIPMENT_STATUS'
+                ORDER BY id
+                """, Long.class)).containsExactly(2L, 1L);
+    }
+
+    @Test
+    @DisplayName("拒绝设备越权、非法状态、过长备注及不存在的设备，不产生变更或审计")
+    void rejectsInvalidEquipmentUpdates() throws Exception {
+        var request = Map.of("status", "MAINTENANCE");
+        send(patch(EQUIPMENT_STATUS, 1), null, request).andExpect(status().isUnauthorized());
+        send(patch(EQUIPMENT_STATUS, 1), member1, request).andExpect(status().isForbidden());
+        send(patch(EQUIPMENT_STATUS, 1), coach1, request).andExpect(status().isForbidden());
+        send(patch(EQUIPMENT_STATUS, 999), staff, request).andExpect(status().isNotFound());
+        send(patch(EQUIPMENT_STATUS, 1), admin, Map.of()).andExpect(status().isBadRequest());
+        send(patch(EQUIPMENT_STATUS, 1), staff, json.createObjectNode().putNull("status"))
+                .andExpect(status().isBadRequest());
+        send(patch(EQUIPMENT_STATUS, 1), admin, Map.of("status", "UNKNOWN")).andExpect(status().isBadRequest());
+        send(patch(EQUIPMENT_STATUS, 1), staff, Map.of("status", "IN_USE", "remark", "长".repeat(201)))
+                .andExpect(status().isBadRequest());
+        assertThat(text("SELECT status FROM gym_equipment WHERE id = 1")).isEqualTo("AVAILABLE");
+        assertThat(number("SELECT COUNT(*) FROM audit_log WHERE module = 'STORE'")).isZero();
+    }
+
+    @Test
     @DisplayName("TC-SYS-02 导出 SQL 实际回放新库，核对每张表、索引、外键及序列")
     void sqlBackupRestoresAllTablesAndData(@TempDir Path restoreDirectory) throws Exception {
         send(get(BACKUP), null).andExpect(status().isUnauthorized());
@@ -526,6 +660,8 @@ class BusinessBackendIntegrationTest {
         Files.write(script, response.getContentAsByteArray());
         String sql = Files.readString(script, StandardCharsets.UTF_8);
         assertThat(sql).startsWith("PRAGMA foreign_keys = OFF;\nBEGIN TRANSACTION;")
+                .contains("CREATE TABLE gym_store", "CREATE TABLE gym_equipment",
+                        "INSERT INTO \"gym_store\"", "INSERT INTO \"gym_equipment\"")
                 .contains("CREATE TABLE", "CREATE UNIQUE INDEX", "INSERT INTO", "BACKUP_EXPORT", "CAST(X'410042E4B8AD' AS TEXT)")
                 .endsWith("COMMIT;\nPRAGMA foreign_keys = ON;\n");
 

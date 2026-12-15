@@ -248,3 +248,30 @@ CREATE INDEX IF NOT EXISTS idx_notification_user_read ON sys_notification(user_i
 CREATE INDEX IF NOT EXISTS idx_feedback_member ON feedback_record(member_id);
 CREATE INDEX IF NOT EXISTS idx_feedback_replier ON feedback_record(replied_by);
 CREATE INDEX IF NOT EXISTS idx_audit_operator_created ON audit_log(operator_id, created_at);
+
+CREATE TABLE IF NOT EXISTS gym_store (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_code TEXT NOT NULL UNIQUE,
+    store_name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    business_hours TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    max_capacity INTEGER NOT NULL DEFAULT 80 CHECK (max_capacity > 0),
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLOSED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS gym_equipment (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL REFERENCES gym_store(id) ON DELETE CASCADE,
+    equipment_code TEXT NOT NULL UNIQUE,
+    equipment_name TEXT NOT NULL,
+    zone_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'AVAILABLE' CHECK (status IN ('AVAILABLE', 'IN_USE', 'MAINTENANCE')),
+    remark TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_gym_equipment_store_status ON gym_equipment(store_id, status);

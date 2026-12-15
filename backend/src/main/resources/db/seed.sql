@@ -126,3 +126,31 @@ INSERT INTO audit_log (operator_id, operator_name, module, action, detail, creat
 VALUES
     (2, '林小雨', 'MEMBER_CARD', 'OPEN_CARD', '为会员 1 开通畅练月卡', strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours', '-25 days')),
     (1, '张明', 'FINANCE', 'REFUND', '原流水 DEMO-TX-008 已退款', strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours', '-3 days'));
+
+-- seed:gym_store
+INSERT INTO gym_store (id, store_code, store_name, address, business_hours, phone, max_capacity, description, status, created_at, updated_at)
+VALUES
+    (1, 'GG01', '光谷核心旗舰店', '武汉市洪山区珞喻路 888 号 3 层', '07:00–22:00', '027-55500101', 120, '配备有氧器械、力量训练区和自由重量区，提供团课与私教服务。', 'OPEN',
+     strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours'), strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours')),
+    (2, 'DH02', '东湖活力分店', '武汉市武昌区东湖路 168 号 2 层', '07:00–22:00', '027-55500102', 80, '邻近东湖绿道，设有室内骑行和自由重量训练区。', 'OPEN',
+     strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours'), strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours'));
+
+WITH devices(id, store_id, equipment_code, equipment_name, zone_name, status, remark) AS (
+    VALUES
+        (1, 1, 'GG-001', '跑步机 01', '有氧区', 'AVAILABLE', NULL),
+        (2, 1, 'GG-002', '椭圆机 01', '有氧区', 'IN_USE', NULL),
+        (3, 1, 'GG-003', '坐姿推胸机', '力量区', 'AVAILABLE', NULL),
+        (4, 1, 'GG-004', '高位下拉机', '力量区', 'MAINTENANCE', '更换钢索'),
+        (5, 1, 'GG-005', '深蹲架 01', '自由重量区', 'IN_USE', NULL),
+        (6, 1, 'GG-006', '卧推凳 01', '自由重量区', 'AVAILABLE', NULL),
+        (7, 2, 'DH-001', '跑步机 01', '有氧区', 'MAINTENANCE', '跑带保养'),
+        (8, 2, 'DH-002', '动感单车 01', '有氧区', 'AVAILABLE', NULL),
+        (9, 2, 'DH-003', '腿举机', '力量区', 'IN_USE', NULL),
+        (10, 2, 'DH-004', '坐姿划船机', '力量区', 'AVAILABLE', NULL),
+        (11, 2, 'DH-005', '深蹲架 01', '自由重量区', 'AVAILABLE', NULL),
+        (12, 2, 'DH-006', '可调哑铃凳', '自由重量区', 'AVAILABLE', NULL)
+)
+INSERT INTO gym_equipment (id, store_id, equipment_code, equipment_name, zone_name, status, remark, updated_at)
+SELECT id, store_id, equipment_code, equipment_name, zone_name, status, remark,
+       strftime('%Y-%m-%dT%H:%M:%S+08:00', 'now', '+8 hours')
+FROM devices;
