@@ -27,6 +27,7 @@ const officeViews: RouteRecordRaw[] = [
   { path: 'schedules', name: 'schedules', component: () => import('@/views/office/SchedulesView.vue'), meta: { title: '团课排课', roles: office, group: '课程与教练', icon: 'Calendar' } },
   { path: 'coaches', name: 'coaches', component: () => import('@/views/office/CoachesView.vue'), meta: { title: '教练档案', roles: office, group: '课程与教练', icon: 'UserFilled' } },
   { path: 'private-trainings', name: 'private-trainings', component: () => import('@/views/shared/PrivateTrainingsView.vue'), meta: { title: '私教订单', roles: office, group: '课程与教练', icon: 'List' } },
+  { path: 'stores', name: 'stores', component: () => import('@/views/office/StoresEquipmentsView.vue'), meta: { title: '门店与设备', roles: office, group: '场馆运营', icon: 'OfficeBuilding' } },
   { path: 'checkins', name: 'checkins', component: () => import('@/views/shared/CheckinsView.vue'), meta: { title: '入场签到', roles: office, group: '场馆运营', icon: 'CircleCheck' } },
   { path: 'finance', name: 'finance', component: () => import('@/views/shared/FinanceView.vue'), meta: { title: '收银与财务', roles: office, group: '场馆运营', icon: 'Wallet' } },
   { path: 'notices', name: 'notices', component: () => import('@/views/shared/NoticesFeedbackView.vue'), meta: { title: '公告与反馈', roles: office, group: '场馆运营', icon: 'ChatDotRound' } },

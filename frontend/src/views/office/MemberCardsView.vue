@@ -104,7 +104,8 @@ function unfreeze(row: MemberCardVO) {
               <Wallet v-if="row.cardType === 'STORED_VALUE'" /><CreditCard v-else />
             </M3ShapeBadge>
             <div>
-              <strong>{{ row.cardNo }}</strong>
+              <strong>{{ row.planName?.trim() || row.cardNo }}</strong>
+              <small v-if="row.planName?.trim()" class="office-meta">{{ row.cardNo }}</small>
               <small class="office-meta">{{ cardTypes[row.cardType] }} · 会员 ID {{ row.memberId }}</small>
             </div>
           </header>

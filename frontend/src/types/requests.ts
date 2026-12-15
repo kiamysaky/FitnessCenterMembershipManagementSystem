@@ -1,6 +1,6 @@
 import type {
   AccountStatus, AnnouncementStatus, BookingStatus, CardType, CheckinStatus, CoachStatus,
-  CourseDifficulty, CourseStatus, FeedbackStatus, Gender, MemberStatus, PaymentMethod,
+  CourseDifficulty, CourseStatus, EquipmentStatus, FeedbackStatus, Gender, MemberStatus, PaymentMethod,
   PlanStatus, Role, ScheduleStatus, TrainingStatus, TransactionStatus, TransactionType,
 } from './enums'
 
@@ -58,6 +58,9 @@ export interface PrivateTrainingRequest {
   startTime: string; endTime: string; trainingGoal?: string
 }
 export interface TrainingCompleteRequest { coachRemark: string }
+
+export interface EquipmentFilter { zoneName?: string; status?: EquipmentStatus }
+export interface EquipmentStatusRequest { status: EquipmentStatus; remark?: string }
 
 export interface CheckinFilter extends PageRequest, DateRange { memberId?: number; status?: CheckinStatus }
 export interface CheckinRequest { memberId?: number; cardId?: number; keyword?: string; remark?: string }

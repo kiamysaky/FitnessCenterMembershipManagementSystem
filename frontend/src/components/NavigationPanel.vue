@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import {
   Calendar, ChatDotRound, CircleCheck, Collection, CreditCard, DataAnalysis,
-  List, Setting, Tickets, User, UserFilled, Wallet,
+  List, OfficeBuilding, Setting, Tickets, User, UserFilled, Wallet,
 } from '@element-plus/icons-vue'
 import M3ShapeBadge from './m3/M3ShapeBadge.vue'
 import { workspaceRoutes } from '@/router'
@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const emit = defineEmits<{ navigate: [] }>()
 const icons = { Calendar, ChatDotRound, CircleCheck, Collection, CreditCard, DataAnalysis,
-  List, Setting, Tickets, User, UserFilled, Wallet }
+  List, OfficeBuilding, Setting, Tickets, User, UserFilled, Wallet }
 const auth = useAuthStore()
 const groups = computed(() => {
   const visible = workspaceRoutes.filter((item) => item.meta?.roles && auth.allows(item.meta.roles))

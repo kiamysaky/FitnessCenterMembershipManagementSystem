@@ -10,12 +10,14 @@ import type {
   CoachStatus,
   CourseDifficulty,
   CourseStatus,
+  EquipmentStatus,
   FeedbackStatus,
   Gender,
   MemberStatus,
   PaymentMethod,
   PlanStatus,
   ScheduleStatus,
+  StoreStatus,
   TrainingStatus,
   TransactionStatus,
   TransactionType,
@@ -233,6 +235,17 @@ export interface DashboardTrendVO {
   data: number[]
 }
 
+export interface EquipmentVO {
+  id: number
+  storeId: number
+  equipmentCode: string
+  equipmentName: string
+  zoneName: string
+  status: EquipmentStatus
+  remark: string | null
+  updatedAt: string
+}
+
 export interface FeedbackVO {
   id: number
   memberId: number
@@ -256,6 +269,7 @@ export interface MemberCardVO {
   cardNo: string
   memberId: number
   planId: number
+  planName: string | null
   cardType: CardType
   startDate: string
   endDate: string | null
@@ -321,6 +335,29 @@ export interface PrivateTrainingVO {
   reviewComment: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface StoreVO {
+  id: number
+  storeCode: string
+  storeName: string
+  address: string
+  businessHours: string
+  phone: string | null
+  maxCapacity: number
+  description: string | null
+  status: StoreStatus
+  currentInGymCount: number
+  totalEquipments: number
+  availableEquipments: number
+  inUseEquipments: number
+  maintenanceEquipments: number
+  occupancyRate: number
+}
+
+export interface StoreEquipmentOverviewVO {
+  store: StoreVO
+  equipments: EquipmentVO[]
 }
 
 export interface TransactionVO {
