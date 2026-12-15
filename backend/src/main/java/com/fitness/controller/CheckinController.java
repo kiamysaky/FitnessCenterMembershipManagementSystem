@@ -47,17 +47,17 @@ public class CheckinController {
         return Result.ok(service.list(memberId, status, startDate, endDate, page, operator));
     }
 
-    /** 为会员办理入场。 */
+    /** 前台办理入场，会员可空请求体自助签到。 */
     @PostMapping("/in")
-    @RequireRoles({Role.ADMIN, Role.STAFF})
-    public Result<CheckinVO> checkIn(@Valid @RequestBody CheckinRequest request,
+    @RequireRoles({Role.ADMIN, Role.STAFF, Role.MEMBER})
+    public Result<CheckinVO> checkIn(@Valid @RequestBody(required = false) CheckinRequest request,
             @RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
         return Result.ok(service.checkIn(request, operator));
     }
 
     /** 签退并返回停留时长。 */
     @PostMapping("/{id}/out")
-    @RequireRoles({Role.ADMIN, Role.STAFF})
+    @RequireRoles({Role.ADMIN, Role.STAFF, Role.MEMBER})
     public Result<CheckinVO> checkOut(@PathVariable @Positive long id,
             @RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
         return Result.ok(service.checkOut(id, operator));

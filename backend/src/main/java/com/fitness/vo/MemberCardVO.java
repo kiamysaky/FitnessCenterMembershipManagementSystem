@@ -21,11 +21,12 @@ public final class MemberCardVO {
     private final String remark;
     private final String createdAt;
     private final String updatedAt;
+    private final String planName;
 
     public MemberCardVO(Long id, String cardNo, Long memberId, Long planId, CardType cardType,
                         String startDate, String endDate, Integer totalTimes, Integer remainingTimes,
                         BigDecimal balance, CardStatus status, String frozenAt, String remark,
-                        String createdAt, String updatedAt) {
+                        String createdAt, String updatedAt, String planName) {
         this.id = id;
         this.cardNo = cardNo;
         this.memberId = memberId;
@@ -41,6 +42,7 @@ public final class MemberCardVO {
         this.remark = remark;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.planName = planName;
     }
 
     public Long getId() {
@@ -101,5 +103,9 @@ public final class MemberCardVO {
 
     public String getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getPlanName() {
+        return planName;
     }
 }
