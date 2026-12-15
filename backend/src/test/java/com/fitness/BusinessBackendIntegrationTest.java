@@ -370,6 +370,90 @@ class BusinessBackendIntegrationTest {
     }
 
     @Test
+    @DisplayName("会员可空体或指定次卡自助入场，重复签到不再扣次，签退仅限本人")
+    void memberChecksInAndOutWithTimesCard() throws Exception {
+        send(post(CHECKINS + "/3/out"), member1).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("无权签退其他会员的入场记录"));
+        send(post(CHECKINS + "/3/out"), member3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CHECKED_OUT"))
+                .andExpect(jsonPath("$.data.activeInGymCount").value(0));
+
+        long before = number("SELECT remaining_times FROM member_card WHERE id = 3");
+        long recordId = id(send(post(CHECKINS + "/in"), member3)
+                .andExpect(jsonPath("$.data.memberId").value(3))
+                .andExpect(jsonPath("$.data.operatorId").value(7))
+                .andExpect(jsonPath("$.data.cardId").value(3))
+                .andExpect(jsonPath("$.data.status").value("IN_GYM"))
+                .andExpect(jsonPath("$.data.remainingTimes").value(before - 1))
+                .andExpect(jsonPath("$.data.remark").value("会员自助签到")));
+        send(post(CHECKINS + "/in"), member3).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("该会员当前已在场馆内，请勿重复签到"));
+        assertThat(number("SELECT remaining_times FROM member_card WHERE id = 3")).isEqualTo(before - 1);
+
+        send(post(CHECKINS + "/{id}/out", recordId), member3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CHECKED_OUT"));
+        send(post(CHECKINS + "/in"), member3, Map.of("cardId", 3)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("IN_GYM"))
+                .andExpect(jsonPath("$.data.remainingTimes").value(before - 2));
+    }
+
+    @Test
+    @DisplayName("会员签到独立校验档案编号和关键词，不可借用他人卡")
+    void selfCheckinRequiresMatchingIdentityAndCard() throws Exception {
+        send(post(CHECKINS + "/in"), member1, Map.of("memberId", 2)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("会员仅可为本人办理入场签到"));
+        send(post(CHECKINS + "/in"), member1, Map.of("keyword", "M20260002")).andExpect(status().isForbidden());
+        send(post(CHECKINS + "/in"), member1, Map.of("memberId", 1, "keyword", "13800138006"))
+                .andExpect(status().isForbidden());
+        send(post(CHECKINS + "/in"), member1, Map.of("keyword", "unknown")).andExpect(status().isForbidden());
+        send(post(CHECKINS + "/in"), member1, Map.of("cardId", 3)).andExpect(status().isBadRequest());
+        send(post(CHECKINS + "/in"), member1, Map.of("memberId", 1, "keyword", " 13800138005 ", "remark", "晨练"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.remark").value("晨练"))
+                .andExpect(jsonPath("$.data.activeInGymCount").value(2));
+    }
+
+    @Test
+    @DisplayName("自助入场拒绝过期、冻结、余次为零的卡和冻结会员")
+    void selfCheckinRejectsUnavailableCardsAndInactiveMember() throws Exception {
+        send(post(CHECKINS + "/3/out"), member3).andExpect(status().isOk());
+        jdbc.update("UPDATE member_card SET end_date = ? WHERE id = 3", time.today().minusDays(1).toString());
+        send(post(CHECKINS + "/in"), member3).andExpect(status().isBadRequest());
+        jdbc.update("UPDATE member_card SET end_date = NULL, status = 'FROZEN' WHERE id = 3");
+        send(post(CHECKINS + "/in"), member3).andExpect(status().isBadRequest());
+        jdbc.update("UPDATE member_card SET status = 'ACTIVE', remaining_times = 0 WHERE id = 3");
+        send(post(CHECKINS + "/in"), member3).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("暂无有效可用会员卡（已冻结/已过期/余次不足）"));
+        jdbc.update("UPDATE member_profile SET status = 'FROZEN' WHERE id = 1");
+        send(post(CHECKINS + "/in"), member1).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("会员状态必须为正常"));
+        assertThat(number("SELECT COUNT(*) FROM checkin_record WHERE check_out_time IS NULL")).isZero();
+    }
+
+    @Test
+    @DisplayName("无档案会员不能自助签到，前台仍须指定会员，教练无签到签退权限")
+    void checkinRequiresMemberProfileOrFrontDeskIdentification() throws Exception {
+        jdbc.update("UPDATE member_profile SET user_id = 1 WHERE id = 1");
+        send(post(CHECKINS + "/in"), member1).andExpect(status().isForbidden());
+        send(post(CHECKINS + "/in"), staff).andExpect(status().isBadRequest());
+        send(post(CHECKINS + "/in"), coach1, Map.of("memberId", 2)).andExpect(status().isForbidden());
+        send(post(CHECKINS + "/3/out"), coach1).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("会员持卡列表按套餐 ID 展示名称，已下架套餐仍可识别")
+    void memberCardsIncludePlanNames() throws Exception {
+        jdbc.update("UPDATE card_plan SET status = 'OFF_SALE' WHERE id = 2");
+        send(get(API + "/member-cards"), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.planId == 2)].planName", contains("畅练月卡")))
+                .andExpect(jsonPath("$.data[?(@.planId == 3)].planName", contains("进阶季卡")));
+        send(get(API + "/member-cards"), member2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.planId == 6)].planName", contains("私教八课包")));
+        send(get(API + "/member-cards"), member3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].planName").value("十次健身卡"))
+                .andExpect(jsonPath("$.data[0].remainingTimes").value(3));
+    }
+
+    @Test
     @DisplayName("TC-FIN-01 余额和积分边界失败时整笔消费回滚")
     void insufficientBalanceAndPointsRollback() throws Exception {
         jdbc.update("UPDATE member_card SET balance = 50 WHERE id = 2");

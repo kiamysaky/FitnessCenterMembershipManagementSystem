@@ -33,6 +33,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,8 +72,14 @@ public class MemberCardServiceImpl implements MemberCardService {
     @Override
     public List<MemberCardVO> list(Long memberId, LoginUser operator) {
         LocalDate today = time.today();
-        return cards.selectList(scopedCards(memberId, operator).orderByDesc(MemberCard::getId)).stream()
-                .map(card -> toView(card, today)).toList();
+        List<MemberCard> visibleCards = cards.selectList(scopedCards(memberId, operator).orderByDesc(MemberCard::getId));
+        if (visibleCards.isEmpty()) {
+            return List.of();
+        }
+        List<Long> planIds = visibleCards.stream().map(MemberCard::getPlanId).distinct().toList();
+        Map<Long, String> planNames = plans.selectByIds(planIds).stream()
+                .collect(Collectors.toMap(CardPlan::getId, CardPlan::getPlanName));
+        return visibleCards.stream().map(card -> toView(card, today, planNames.get(card.getPlanId()))).toList();
     }
 
     @Override
@@ -99,7 +107,7 @@ public class MemberCardServiceImpl implements MemberCardService {
         cards.insert(card);
 
         recordSale(card, member, plan.getPrice(), request.getPaymentMethod(), TransactionType.OPEN_CARD, operator, now);
-        return toView(card, today);
+        return toView(card, today, plan.getPlanName());
     }
 
     @Override
@@ -127,7 +135,7 @@ public class MemberCardServiceImpl implements MemberCardService {
         cards.updateById(card);
 
         recordSale(card, member, amount, request.getPaymentMethod(), TransactionType.RENEW_CARD, operator, now);
-        return toView(card, today);
+        return toView(card, today, plan.getPlanName());
     }
 
     @Override
@@ -344,9 +352,13 @@ public class MemberCardServiceImpl implements MemberCardService {
     }
 
     private MemberCardVO toView(MemberCard card, LocalDate today) {
+        return toView(card, today, plans.selectById(card.getPlanId()).getPlanName());
+    }
+
+    private MemberCardVO toView(MemberCard card, LocalDate today, String planName) {
         return new MemberCardVO(card.getId(), card.getCardNo(), card.getMemberId(), card.getPlanId(), card.getCardType(),
                 card.getStartDate(), card.getEndDate(), card.getTotalTimes(), card.getRemainingTimes(),
                 card.getBalance().setScale(2), effectiveStatus(card, today), card.getFrozenAt(), card.getRemark(),
-                card.getCreatedAt(), card.getUpdatedAt());
+                card.getCreatedAt(), card.getUpdatedAt(), planName);
     }
 }

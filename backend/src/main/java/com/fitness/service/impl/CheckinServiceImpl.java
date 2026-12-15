@@ -24,7 +24,7 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 前台入场及签退，原子维护次卡余次和签到记录。 */
+/** 前台代办与会员自助签到、签退，原子维护次卡余次和签到记录。 */
 @Service
 public class CheckinServiceImpl implements CheckinService {
     private final CheckinRecordMapper checkins;
@@ -63,7 +63,10 @@ public class CheckinServiceImpl implements CheckinService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CheckinVO checkIn(CheckinRequest request, LoginUser operator) {
-        long memberId = resolveMemberId(request);
+        if (request == null) {
+            request = new CheckinRequest();
+        }
+        long memberId = resolveMemberId(request, operator);
         eligibility.requireActive(memberId);
         if (inGymCount(memberId) > 0) {
             throw new BusinessException("该会员当前已在场馆内，请勿重复签到");
@@ -85,7 +88,9 @@ public class CheckinServiceImpl implements CheckinService {
         record.setCheckInTime(now);
         record.setStatus(CheckinStatus.IN_GYM);
         record.setOperatorId(operator.getUserId());
-        record.setRemark(request.getRemark());
+        String remark = request.getRemark();
+        record.setRemark(operator.getRole() == Role.MEMBER && (remark == null || remark.isBlank())
+                ? "会员自助签到" : remark);
         checkins.insert(record);
         return toView(record, card, inGymCount(null));
     }
@@ -96,6 +101,9 @@ public class CheckinServiceImpl implements CheckinService {
         CheckinRecord record = checkins.selectById(id);
         if (record == null) {
             throw BusinessException.notFound("签到记录不存在");
+        }
+        if (operator.getRole() == Role.MEMBER && !record.getMemberId().equals(operator.getMemberId())) {
+            throw BusinessException.forbidden("无权签退其他会员的入场记录");
         }
         if (record.getCheckOutTime() != null || record.getStatus() != CheckinStatus.IN_GYM) {
             throw new BusinessException("该入场记录已签退");
@@ -109,14 +117,25 @@ public class CheckinServiceImpl implements CheckinService {
         return toView(record, null, inGymCount(null));
     }
 
-    private long resolveMemberId(CheckinRequest request) {
+    /** 自助签到只取登录账号绑定的档案，同时提交的会员 ID 和关键词均须指向本人。 */
+    private long resolveMemberId(CheckinRequest request, LoginUser operator) {
+        String keyword = request.getKeyword();
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        if (operator.getRole() == Role.MEMBER) {
+            Long owner = access.scopeMember(null, operator);
+            if ((request.getMemberId() != null && !owner.equals(request.getMemberId()))
+                    || (hasKeyword && !owner.equals(members.findByCheckinKeyword(keyword.trim())))) {
+                throw BusinessException.forbidden("会员仅可为本人办理入场签到");
+            }
+            return owner;
+        }
         if (request.getMemberId() != null) {
             return request.getMemberId();
         }
-        if (request.getKeyword() == null || request.getKeyword().isBlank()) {
+        if (!hasKeyword) {
             throw new BusinessException("请输入会员编号或手机号");
         }
-        Long memberId = members.findByCheckinKeyword(request.getKeyword().trim());
+        Long memberId = members.findByCheckinKeyword(keyword.trim());
         if (memberId == null) {
             throw BusinessException.notFound("会员档案不存在");
         }
