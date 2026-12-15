@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e1f8f0">
+  <title>健身中心 · 会员端</title>
+  <script async src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/axios@1.22.0/dist/axios.min.js"></script>
+  <style>
+    /* 基础布局也可在 file:// 下独立使用，避免 CDN 延迟造成页面跳动。 */
+    :root { --ink:#102f31; --green:#00775e; --mint:#def7ed; --line:#e1eae8; --muted:#58706f; --orange:#ff693f; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+    body,h1,h2,h3,p,form { margin:0 }
+    body { background:radial-gradient(ellipse at 25% 0,#d6f1e9,transparent 60%),#ecf1f1; color:var(--ink);
+      font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; overflow-wrap:anywhere }
+    h1 { font-size:26px; font-weight:800; letter-spacing:-.5px }
+    h2 { font-size:18px; font-weight:750 }
+    h3 { font-size:16px; font-weight:700 }
+    small,.muted { color:var(--muted); font-size:13px }
+    button,input,select,textarea { font:inherit; color:inherit; min-width:0; margin:0 }
+    button,summary { cursor:pointer }
+    button { border:0; background:none; padding:0; font-weight:600; transition:background .2s, transform .15s }
+    button:not(:disabled):active { transform:scale(.97) }
+    button:disabled { opacity:.55; cursor:default }
+    :focus-visible { outline:3px solid #159f8c; outline-offset:2px }
+    input,select,textarea { border:1px solid #d7e4e0; border-radius:13px; background:#f8fbfa; padding:11px 13px;
+      width:100%; min-height:46px; font-size:16px; outline-offset:0; display:block; appearance:auto }
+    input::placeholder,textarea::placeholder { color:#7a8d8c; font-size:14px }
+    input:focus,textarea:focus,select:focus { border-color:#16a383; outline:3px solid #12b29420; background:white }
+    textarea { resize:vertical }
+    label { display:grid; gap:6px; font-weight:600; min-width:0 }
+    label :is(input,select,textarea) { font-weight:400 }
+    svg { display:block; flex:none }
+    .icon { width:21px; height:21px; flex:none }
+    .row,.between,.center,.primary,.soft,.brand,.badge { display:flex; align-items:center; gap:9px }
+    .between { justify-content:space-between }
+    .center,.primary,.soft { justify-content:center }
+    .stack,form { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+    .cols,.stats,.demo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .stats,.demo { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .stats { text-align:center; padding:12px 0; background:#f3f8f7; border-radius:14px }
+    .stats b { display:block; font-size:19px; font-variant-numeric:tabular-nums }
+    .accent { color:var(--green) }
+    .warn { color:#b44422 }
+    .primary,.soft { background:var(--green); color:white; min-height:48px; padding:10px 16px; border-radius:14px; font-size:16px }
+    .primary { box-shadow:0 5px 12px #00775e21 }
+    .primary:hover { background:#00664f }
+    .soft { background:var(--mint); color:#00694f; min-height:40px; font-size:14px; padding:8px 12px; flex:none }
+    .danger { color:#b53921; background:#fff0e9 }
+    .text-btn { color:var(--green); padding:8px 2px; flex:none }
+    .circle { border-radius:50%; display:grid; place-items:center; height:40px; width:40px; flex:none; background:#fff; color:var(--green); border:1px solid var(--line) }
+    #phone { position:relative; max-width:28rem; margin:auto; min-height:100vh; min-height:100dvh; background:#f5f9f8 }
+    #phone.login { background:white }
+    .brand { font-size:18px; font-weight:850; gap:7px; letter-spacing:.4px }
+    .brand small { padding:1px 8px; border-left:1px solid #94bcb5; margin-left:3px; font-weight:500; color:#39605c }
+    .hero { position:relative; isolation:isolate; overflow:hidden; padding:calc(24px + env(safe-area-inset-top)) 24px 49px;
+      background:linear-gradient(120deg,#effcf6 7%,#c9f5e6 75%); }
+    .hero h1 { margin:33px 0 3px; font-size:clamp(28px,8.4vw,36px); line-height:1.3; letter-spacing:1px }
+    .hero h1:after { content:""; display:inline-block; background:var(--orange); width:9px; height:9px; border-radius:50%; margin-left:5px }
+    .hero p { color:#376862; font-size:14px; letter-spacing:.7px }
+    .runner { position:absolute; right:-1%; bottom:0; width:53%; z-index:-1 }
+    .auth { padding:23px 24px calc(20px + env(safe-area-inset-bottom)); position:relative; margin-top:-23px; background:white; border-radius:26px 26px 0 0 }
+    .segment { background:#eaf1ef; display:flex; border-radius:14px; padding:4px; gap:2px }
+    .segment button { flex:1; min-height:40px; border-radius:11px; color:#526b67; font-weight:500; font-size:14px }
+    .segment button[aria-pressed=true] { color:var(--green); font-weight:750; background:white; box-shadow:0 2px 5px #11383214 }
+    #loginModes button:first-child { flex:1.26 }
+    #credentials { margin-top:22px }
+    .field { position:relative }
+    .field .icon { position:absolute; top:15px; left:14px; color:#518078; width:19px }
+    .field input { padding-left:43px; min-height:51px }
+    .auth .primary { margin-top:4px; min-height:52px }
+    .divider { display:flex; align-items:center; gap:12px; font-weight:600; margin:24px 0 14px; color:var(--muted); font-size:13px }
+    .divider:before,.divider:after { content:""; height:1px; flex:1; background:var(--line) }
+    .demo button { padding:13px 2px 11px; background:#f6faf9; border:1px solid var(--line); border-radius:16px; display:flex; align-items:center; flex-direction:column; gap:4px }
+    .demo button:hover,.demo button[aria-pressed=true] { border-color:#18a282; background:#edfdf8 }
+    .demo small { font-size:11px; font-weight:400; line-height:1.4 }
+    .avatar { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:#caf3e5; color:#006753; font-size:17px; font-weight:750; flex:none }
+    .demo button:nth-child(2) .avatar { background:#ffe4d5; color:#ac421d }
+    .demo button:nth-child(3) .avatar { background:#e0e7ff; color:#4554ac }
+    details { margin-top:22px; border-top:1px solid var(--line) }
+    summary { list-style:none; padding:15px 0; color:var(--muted); font-size:13px }
+    summary::-webkit-details-marker { display:none }
+    details[open] summary .arrow { transform:rotate(180deg) }
+    header { padding:calc(16px + env(safe-area-inset-top)) 20px 12px; background:linear-gradient(#e5f8f0,transparent) }
+    main { padding:4px 16px calc(98px + env(safe-area-inset-bottom)) }
+    nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,28rem); z-index:3;
+      padding:8px 8px calc(8px + env(safe-area-inset-bottom)); display:flex; background:#fffffff5; backdrop-filter:blur(12px); border-top:1px solid var(--line) }
+    nav button { display:grid; justify-items:center; gap:3px; font-size:12px; flex:1; color:var(--muted) }
+    nav span { padding:5px 17px; border-radius:20px }
+    nav [aria-current=page] { color:var(--green) }
+    nav [aria-current=page] span { background:var(--mint) }
+    .panel { background:white; border:1px solid var(--line); padding:16px; border-radius:20px; box-shadow:0 3px 9px #08372e05 }
+    .panel.stack { gap:10px }
+    .pass { color:white; position:relative; overflow:hidden; padding:21px; border-radius:22px;
+      background:radial-gradient(ellipse at 115% 135%,#10b88b,transparent 70%),linear-gradient(125deg,#103239,#005a50) }
+    .pass:before,.pass:after { content:""; position:absolute; width:230px; height:250px; right:-118px; top:-40px;
+      border:26px solid #9df8c71a; border-radius:45%; transform:rotate(40deg); pointer-events:none }
+    .pass:after { right:-77px; top:-110px; border-width:2px }
+    .pass small { color:#c5e9e0 }
+    .pass .avatar { width:47px; height:47px; font-size:22px }
+    .pass strong { font-size:24px }
+    .pass .between { z-index:1 }
+    .badge { display:inline-flex; padding:4px 9px; font-size:12px; font-weight:600; color:var(--green); background:var(--mint); border-radius:12px; flex:none; gap:5px }
+    .badge.amber,.alert { background:#fff1db; color:#9a4a0a }
+    .badge.gray { background:#edf1f4; color:#4e6268 }
+    .alert,.reply { padding:10px 12px; border-radius:12px; font-size:13px }
+    .reply { background:#eff8f5; color:#256458 }
+    .prose { white-space:pre-wrap; line-height:1.8; font-weight:400 }
+    .notice { text-align:left; padding:9px 0; border-top:1px solid var(--line) }
+    .notice small { display:block; margin-top:3px; font-weight:400 }
+    .dates { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px }
+    .dates button { display:grid; gap:3px; font-size:16px; padding:9px 0; border-radius:15px; background:white }
+    .dates span { font-size:12px; font-weight:500 }
+    .dates [aria-pressed=true],.stores [aria-pressed=true] { color:white; background:var(--green) }
+    .stores { display:flex; gap:10px; overflow:auto; padding-bottom:3px }
+    .stores button { min-width:43%; max-width:85%; flex:none; text-align:left; background:white; padding:12px 14px; border-radius:15px; border:1px solid var(--line) }
+    .stores span { display:block; font-weight:400; font-size:12px }
+    progress { width:100%; height:9px; border:0; border-radius:9px; overflow:hidden; background:#e8f0ed; accent-color:var(--green) }
+    progress::-webkit-progress-bar { background:#e8f0ed }
+    progress::-webkit-progress-value { background:var(--green); border-radius:9px }
+    .empty { text-align:center; color:var(--muted); padding:25px 9px }
+    .empty button { margin:12px auto 0 }
+    .spinner { width:19px; height:19px; border-radius:50%; border:2px solid #8ac5b4; border-top-color:var(--green); animation:spin .8s linear infinite }
+    @keyframes spin { to { transform:rotate(360deg) } }
+    dialog { position:fixed; width:min(94%,26rem); margin:auto; max-height:88dvh; background:white; color:var(--ink); padding:20px; border:0; border-radius:24px; overflow:auto }
+    dialog::backdrop { background:#092d326b; backdrop-filter:blur(4px) }
+    dialog .between { margin-bottom:14px }
+    body:has(dialog[open]) { overflow:hidden }
+    .stars button { font-size:34px; color:#bbcac9 }
+    .stars [aria-pressed=true] { color:#fa9500 }
+    #toast { position:fixed; z-index:10; top:calc(24px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+      width:max-content; max-width:min(92%,25rem); padding:12px 18px; border-radius:15px; background:#102f31; color:white;
+      box-shadow:0 4px 20px #1233; pointer-events:none; text-align:center }
+    @media(min-width:480px) {
+      #phone { box-shadow:0 14px 60px #174b4221,0 0 0 1px #204b4220 }
+      #phone.login { margin:24px auto; min-height:0; border-radius:30px; overflow:hidden }
+    }
+    @media(max-width:374px) {
+      .hero,.auth { padding-left:15px; padding-right:15px }
+      .segment button { font-size:12px }
+      .demo { gap:6px }
+      .runner { width:54% }
+      main { padding-left:10px; padding-right:10px }
+      .panel { padding:13px }
+      .badge { padding:4px 6px }
+    }
+    @media(prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important } }
+  </style>
+</head>
+<body>
+  <div id="phone" class="max-w-md mx-auto">
+    <div class="empty center">正在打开会员端…</div>
+  </div>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <template id="hero">
+    <div class="hero">
+      <div class="brand">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="10" fill="#00775e"/>
+          <path fill="white" d="M4 17h6l4-10h4l1 12 3-7h6l-1 4h-3l-4 10h-4l-1-12-3 7H4z"/>
+        </svg>
+        健身中心<small>会员端</small>
+      </div>
+      <h1>欢迎回来</h1>
+      <p>开始今天的训练</p>
+      <!-- 内联跑步插画，无本地图片依赖。 -->
+      <svg class="runner" aria-hidden="true" viewBox="0 0 228 209" fill="none">
+        <circle cx="147" cy="114" r="81" fill="#99e7ce"/>
+        <circle cx="168" cy="81" r="52" fill="#ff8658"/>
+        <path d="M5 169Q58 94 218 27M32 178Q69 110 243 32" stroke="#fff" stroke-width="1.6" opacity=".8"/>
+        <path d="M15 119h50m-25-10h34M85 39H60" stroke="#36bc9b" stroke-width="3" stroke-linecap="round"/>
+        <path d="M178 140h48m-31 10h21M67 58H43" stroke="white" stroke-width="3" stroke-linecap="round"/>
+        <path d="M114 22q-8-9-19-8c-26 3-26 38-58 32 31 24 49-2 55-10q10-14 21-8" fill="#113b3b"/>
+        <path d="M103 21Q86 14 76 32T51 49" stroke="#347269" stroke-width="2"/>
+        <path d="M114 23q20-17 34 6l1 11 5 8-6 2q-1 15-10 11l-6-2-6 19-23-10 12-24z" fill="#ffba89"/>
+        <path d="M114 53c-25-22-3-49 19-41q18 4 20 21l-22-2-4 13q-11-11-8 4z" fill="#103536"/>
+        <path d="M141 39l4 1m-14 16 6 5" stroke="#873c2b" stroke-width="2" stroke-linecap="round"/>
+        <path d="M129 76l20 31 37-21 4-10 11-6 9 10-12 13-8 1q-32 36-46 34-8-1-29-26" fill="#f89363"/>
+        <path d="M184 86l8 10" stroke="#15383a" stroke-width="6"/>
+        <path d="M81 104l-18 33 38 17 16-39" fill="#ffb384"/>
+        <path d="M71 113q29-44 29-53l11-4q8 11 20 13c-7 21 21 27-7 43l-9 14z" fill="#008468"/>
+        <path d="M99 71q17 8 12 24l-12 26-28-8z" fill="#006554"/>
+        <path d="M75 106l43 13" stroke="#cefa98" stroke-width="4"/>
+        <path d="M109 69Q98 56 58 74q-4 1-8 9l-14 44-10 5-3 13 13 1 8-10 22-45 33-3q15-2 10-19" fill="#ffbb8e"/>
+        <path d="M62 81l29-6" stroke="#fa995f" stroke-width="3" stroke-linecap="round"/>
+        <path d="M64 129l39 16 56-12q23-4 22 14l-9 62h-26l6-48-48 23-44 25H7l37-41q-2-21 20-39" fill="#102f37"/>
+        <path d="M48 157q23 6 43 29l-10 5-38-26z" fill="#215654"/>
+        <path d="M60 137l40 16 58-13" stroke="#cef994" stroke-width="3"/>
+        <path d="M122 179h76M3 158h37" stroke="white" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </template>
+  <script>
+
+    'use strict';
+
+    const $ = selector => document.querySelector(selector);
+    const phone = $('#phone'), modal = $('#modal'), message = $('#toast');
+    const DEFAULT_BASE = 'http://localhost:8080/api/v1';
+    const BASE_KEY = 'fitness_member_h5_api_base', TOKEN_KEY = 'fitness_member_h5_token';
+    const TABS = ['首页', '约课', '门店', '我的'];
+    const MODES = ['手机验证码登录', '账号密码登录', '会员注册'];
+    const PANELS = ['签到记录', '消费账单', '意见反馈', '资料与安全'];
+    const DEMOS = [
+      ['李华', '月卡', '13800138005'],
+      ['王芳', '储值+年卡+私教课包', '13800138006'],
+      ['赵磊', '十次卡', '13800138007']
+    ];
+    const LABELS = {
+      MONTHLY:'月卡', QUARTERLY:'季卡', YEARLY:'年卡', TIMES:'次卡', STORED_VALUE:'储值卡', PRIVATE_PACKAGE:'私教课包',
+      ACTIVE:'正常', FROZEN:'冻结', LOST:'挂失', EXPIRED:'已过期', DEPLETED:'已用完',
+      EXPIRING_SOON:'即将到期', LOW_TIMES:'剩余次数不足', LOW_BALANCE:'余额不足',
+      IN_GYM:'在场中', CHECKED_OUT:'已签退', BOOKED:'已预约', WAITLISTED:'候补中', CHECKED_IN:'已核销',
+      NO_SHOW:'未出席', CANCELLED:'已取消', SCHEDULED:'待开课', ONGOING:'进行中', FINISHED:'已结束',
+      PENDING:'待确认', CONFIRMED:'已确认', COMPLETED:'已完成', OPEN:'营业中', CLOSED:'已关闭',
+      IN_USE:'使用中', AVAILABLE:'空闲', MAINTENANCE:'维护中', REPLIED:'已回复',
+      SUCCESS:'成功', REFUNDED:'已退款', CASH:'现金', WECHAT:'微信', ALIPAY:'支付宝', CARD_BALANCE:'卡内余额',
+      OPEN_CARD:'开卡', RENEW_CARD:'续费', STORED_CONSUME:'储值消费', GOODS_RENTAL:'商品租借', REFUND:'退款'
+    };
+    const ICONS = {
+      home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z',
+      calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2zM7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4',
+      pin:'M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+      user:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+      refresh:'M20 10A8 8 0 1 0 19 17M20 4v6h-6',
+      phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2zM11 18h2',
+      shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5',
+      lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
+      arrow:'M4 12h16m-6-6 6 6-6 6', down:'m6 9 6 6 6-6', close:'M6 6l12 12M18 6 6 18',
+      settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+      door:'M11 4h9v16h-9M2 12h13m-5-5 5 5-5 5', plus:'M4 12h16M12 4v16',
+      notice:'M3 9h5l11-5v16L8 15H3zM8 9v6l2 6H6l-2-6'
+    };
+    function icon(name) {
+      return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+    }
+
+    // 所有接口文本（包括属性、消息与 SVG 标注）统一转义，路径中的 ID 仅取数字。
+    function escapeHtml(value) {
+      const entities = {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'};
+      return String(value ?? '').replace(/[&<>"']/g, c => entities[c]);
+    }
+    const h = escapeHtml;
+    const label = key => h(Object.hasOwn(LABELS, key) ? LABELS[key] : key || '—');
+    const dateTime = value => h(value ? value.replace('T',' ').slice(0,16) : '—');
+    const hour = time => h(time?.slice(0,5) || '—');
+    const money = value => `¥${Number(value ?? 0).toFixed(2)}`;
+    const venueTime = () => new Date(Date.now() + 8 * 3600000).toISOString();
+    const today = () => venueTime().slice(0,10);
+    const upcoming = (day, time) => `${day}T${time}` > venueTime().slice(0,19);
+    const loading = '<div class="center empty" role="status"><i class="spinner"></i>加载中…</div>';
+    const empty = text => `<div class="panel empty">${h(text)}</div>`;
+    const option = (id, text, chosen) => `<option value="${h(id)}" ${id === chosen ? 'selected' : ''}>${h(text)}</option>`;
+    const segments = (action, names, current) => names.map((name,i) =>
+      `<button type="button" data-act="${action}" data-id="${i}" aria-pressed="${i===current}">${name}</button>`).join('');
+    function badge(key, text) {
+      const tone = ['IN_USE','PENDING','WAITLISTED','FROZEN','REFUNDED'].includes(key) ? 'amber'
+        : ['CANCELLED','FINISHED','MAINTENANCE','CLOSED','CHECKED_OUT','NO_SHOW','LOST','EXPIRED','DEPLETED'].includes(key) ? 'gray' : '';
+      return `<span class="badge ${tone}">${text ? h(text) : label(key)}</span>`;
+    }
+
+    let toastTimer;
+    function toast(text) {
+      (modal.open ? modal : document.body).append(message);
+      message.innerHTML = h(text);
+      message.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => message.hidden = true, 3200);
+    }
+    function closeModal() {
+      document.body.append(message);
+      modal.close();
+      modal.replaceChildren();
+    }
+    function showModal(title, content) {
+      modal.innerHTML = `<div class="between"><h2 id="modalTitle">${h(title)}</h2>
+        <button class="circle" data-act="close" aria-label="关闭">${icon('close')}</button></div>${content}`;
+      modal.showModal();
+    }
+
+    // 访问 localStorage 失败时，当前页面继续使用内存里的地址和登录凭据。
+    function read(key) {
+      try { return localStorage.getItem(key) || ''; } catch { return ''; }
+    }
+    function save(key, value) {
+      try {
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+      } catch { /* 隐私模式可能禁止持久化 */ }
+    }
+    function normalizeBase(value) {
+      const url = new URL(value.trim());
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
+      return url.href.replace(/\/+$/, '');
+    }
+    let base = DEFAULT_BASE, token = read(TOKEN_KEY);
+    try { base = normalizeBase(read(BASE_KEY) || DEFAULT_BASE); } catch { token = ''; save(TOKEN_KEY, ''); }
+
+    let user, mode, tab, lesson, day, panel, page, storeId, zone, equipmentStatus;
+    let notices, coaches, packages, stores, equipment, metrics;
+    let version = 0, busy = false;
+    function signOut(reason) {
+      ++version;
+      token = '';
+      save(TOKEN_KEY, '');
+      user = null;
+      notices = coaches = packages = stores = equipment = metrics = [];
+      renderLogin();
+      if (reason) toast(reason);
+    }
+    function checkRole(account) {
+      if (account?.role === 'MEMBER') return true;
+      signOut('当前账号非会员角色，请使用管理后台或教练端 H5');
+      return false;
+    }
+
+    // Axios 统一解包；CDN 未就绪时通过原生 fetch 保持相同的请求和错误语义。
+    async function request(method, path, data, params) {
+      const session = token;
+      const headers = session ? {Authorization:`Bearer ${session}`} : {};
+      const url = base + path;
+      let status, result;
+      try {
+        if (window.axios) {
+          const response = await window.axios({method, url, headers, data, params, timeout:12000, validateStatus:() => true});
+          status = response.status;
+          result = response.data;
+        } else {
+          const target = new URL(url);
+          if (params) target.search = new URLSearchParams(params);
+          if (data) headers['Content-Type'] = 'application/json';
+          const response = await fetch(target, {method, headers, body:JSON.stringify(data),
+            credentials:'omit', signal:AbortSignal.timeout(12000)});
+          status = response.status;
+          result = await response.json().catch(() => null);
+        }
+      } catch {
+        throw new Error('连接失败，请检查后端服务和接口地址');
+      }
+      if (session !== token) throw new Error('会话已切换');
+      if (session && (status === 401 || result?.code === 401)) {
+        signOut('登录已失效，请重新登录');
+        throw new Error('登录已失效，请重新登录');
+      }
+      if (status >= 200 && status < 300 && result?.code === 200) return result.data;
+      throw new Error(result?.message || `请求失败（${status}），请稍后重试`);
+    }
+    const get = (path, params) => request('GET', path, undefined, params);
+    const post = (path, data) => request('POST', path, data);
+    const list = (path, pageSize, pageNum = 1) => get(path, {pageNum, pageSize});
+
+    function renderLogin() {
+      closeModal();
+      phone.classList.add('login');
+      phone.innerHTML = `${$('#hero').innerHTML}
+        <section class="auth">
+          <div class="segment" id="loginModes"></div>
+          <div id="credentials"></div>
+          <details>
+            <summary class="between"><span class="row">${icon('settings')}后端接口地址</span><span class="arrow">${icon('down')}</span></summary>
+            <form id="settings">
+              <input aria-label="后端接口地址" name="base" type="url" value="${h(base)}" required>
+              <div class="cols"><button type="button" data-act="default">恢复默认</button><button class="soft">保存地址</button></div>
+            </form>
+          </details>
+        </section>`;
+      setMode(0);
+      window.scrollTo(0,0);
+    }
+    function setMode(index) {
+      mode = index;
+      $('#loginModes').innerHTML = segments('mode', MODES, mode);
+      const field = (title, symbol, name, placeholder, attrs) => `<label>${title}
+        <span class="field">${icon(symbol)}<input name="${name}" placeholder="${placeholder}" ${attrs} required></span></label>`;
+      const mobile = field('手机号','phone','phone','请输入 11 位手机号','type="tel" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" autocomplete="tel"');
+      const password = field('密码','lock','password',mode===2 ? '请设置 6 至 72 位密码' : '请输入密码',
+        `type="password" maxlength="72" ${mode===2 ? 'minlength="6" autocomplete="new-password"' : 'autocomplete="current-password"'}`);
+      const fields = [
+        mobile + field('验证码','shield','code','演示验证码 123456','minlength="4" maxlength="10" autocomplete="one-time-code"'),
+        field('账号','user','account','请输入用户名或手机号','maxlength="50" autocomplete="username"') + password,
+        field('用户名','user','username','3 至 32 位字母、数字或下划线','pattern="(?![0-9]{11}$)[A-Za-z0-9_]{3,32}" autocomplete="username"') +
+          field('真实姓名','user','realName','请输入姓名','maxlength="50" autocomplete="name"') + mobile + password
+      ];
+      $('#credentials').innerHTML = `<form id="auth">${fields[mode]}
+        <button class="primary">${mode===2 ? '注册会员' : '登录'}${icon('arrow')}</button></form>
+        ${mode===0 ? `<div class="divider">演示会员 · 点击填充</div><div class="demo">
+          ${DEMOS.map(([name, card], i) => `<button data-act="demo" data-id="${i}">
+            <span class="avatar">${name[0]}</span>${name}<small>${card}</small></button>`).join('')}</div>` : ''}`;
+    }
+    function enter(account, credential) {
+      if (!checkRole(account)) return;
+      if (!credential || !account.memberId) return signOut('缺少登录凭据或会员档案，请联系前台');
+      user = account;
+      token = credential;
+      save(TOKEN_KEY, token);
+      lesson = panel = 0;
+      day = today();
+      storeId = null;
+      zone = equipmentStatus = '';
+      metrics = null;
+      navigate(0);
+    }
+    async function authenticate(data) {
+      if (mode === 2) {
+        await post('/auth/register', data);
+        setMode(1);
+        $('#auth').elements.account.value = data.username;
+        toast('注册成功，请使用账号密码登录');
+        return;
+      }
+      if (mode === 0 && data.code.length < 4) throw new Error('验证码长度须为 4 至 10 个字符');
+      const login = await post(mode === 0 ? '/auth/sms-login' : '/auth/login', data);
+      enter(login.user, login.token);
+    }
+
+    function navigate(index) {
+      tab = index;
+      page = 1;
+      phone.classList.remove('login');
+      phone.innerHTML = `<header class="between"><h1>${tab === 0 ? '健身中心' : TABS[tab]}</h1>
+        <button class="circle" data-act="refresh" aria-label="刷新" title="刷新">${icon('refresh')}</button></header>
+        <main id="content" class="stack"></main>
+        <nav aria-label="主导航">${TABS.map((name,i) => `<button data-act="tab" data-id="${i}" ${i===tab ? 'aria-current="page"' : ''}>
+          <span>${icon(['home','calendar','pin','user'][i])}</span>${name}</button>`).join('')}</nav>`;
+      window.scrollTo(0,0);
+      reload();
+    }
+    // 快速切换标签时，旧请求不得覆盖新页面或下一位会员的资料。
+    async function reload() {
+      const ticket = ++version;
+      const content = $('#content');
+      const prefix = tab === 1 ? `<div class="segment">${segments('lesson',['团课预约','私教预约'],lesson)}</div>` : '';
+      content.innerHTML = prefix + loading;
+      try {
+        const html = await [home, lesson === 0 ? groupCourses : privateLessons, storeView, accountView][tab](ticket);
+        if (ticket !== version) return;
+        content.innerHTML = prefix + html;
+        if (tab === 2) $('#content .stores [aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest'});
+      } catch (err) {
+        if (ticket !== version) return;
+        content.innerHTML = prefix + `<div class="panel empty">${h(err.message)}
+          <button class="soft" data-act="refresh">重新加载</button></div>` +
+          (tab===3 ? logoutButton : '');
+        toast(err.message);
+      }
+    }
+    function pagination(data) {
+      const count = Math.ceil(data.total / data.pageSize);
+      if (count <= 1) return '';
+      return `<div class="between"><button class="soft" data-act="page" data-id="${page-1}" ${page<=1?'disabled':''}>上一页</button>
+        <small>${page} / ${count}</small><button class="soft" data-act="page" data-id="${page+1}" ${page>=count?'disabled':''}>下一页</button></div>`;
+    }
+
+    const counted = card => ['TIMES','PRIVATE_PACKAGE'].includes(card.cardType);
+    function usable(card, date) {
+      return card.status === 'ACTIVE' && card.startDate <= date && (!card.endDate || card.endDate >= date)
+        && (!counted(card) || card.remainingTimes > 0);
+    }
+    function cardView(card, alerts) {
+      const alert = alerts.find(a => a.cardId === card.id);
+      const warnings = (alert?.alertTypes || []).map(type => type === 'EXPIRING_SOON' && alert.remainingDays != null
+        ? `距到期还有 ${h(alert.remainingDays)} 天` : label(type));
+      const amount = counted(card) ? `剩余 ${h(card.remainingTimes)} 次` : card.cardType === 'STORED_VALUE' ? `余额 ${money(card.balance)}` : '';
+      return `<article class="panel stack">
+        <div class="between"><h3>${h(card.planName)}</h3>${badge(card.status)}</div>
+        <div class="between"><span>${label(card.cardType)} · ${h(card.cardNo)}</span><b class="accent">${amount}</b></div>
+        <small>有效期 ${h(card.startDate)} 至 ${h(card.endDate || '长期有效')}</small>
+        ${warnings.length ? `<div class="alert">${warnings.join(' · ')}</div>` : ''}
+        ${card.remark ? `<small>${h(card.remark)}</small>` : ''}</article>`;
+    }
+    async function home(ticket) {
+      const [member, cards, alerts, visits, news] = await Promise.all([
+        get(`/members/${Number(user.memberId)}`), get('/member-cards'), get('/member-cards/alerts'),
+        list('/checkins',20), list('/announcements',10)
+      ]);
+      if (ticket !== version) return;
+      notices = [...news.records].sort((a,b) => Number(b.pinned)-Number(a.pinned));
+      const active = visits.records.find(x => x.status === 'IN_GYM');
+      const valid = cards.filter(card => usable(card,today()));
+      const blocked = member.status !== 'ACTIVE' || !valid.length;
+      const name = member.realName || user.username;
+      const entry = `<form id="entry">
+        ${blocked ? `<p class="muted">${member.status !== 'ACTIVE' ? '会员状态异常，请联系前台' : '暂无可用的入场卡'}</p>` :
+          `<label>入场会员卡<select name="cardId" required>${valid.map(c => option(c.id,
+            `${c.planName} · ${c.cardNo}${c.cardType==='TIMES' ? '（扣 1 次）' : ''}`)).join('')}</select></label>`}
+        <button class="primary" ${blocked?'disabled':''}>${icon('door')}入场签到</button></form>`;
+      return `<section class="pass stack">
+        <div class="between"><div class="row"><span class="avatar">${h(Array.from(name)[0])}</span>
+          <div><h2>${h(name)}</h2><small>会员号 ${h(member.memberNo)}</small></div></div>
+          ${badge(member.status,member.levelName || '普通会员')}</div>
+        <div class="between"><div><strong>${h(member.points)}</strong> 积分</div><small>电子会员卡</small></div>
+        </section>
+        <section class="panel stack"><div class="between"><h2>自助入场</h2>${active ? badge('IN_GYM') : badge('CHECKED_OUT','未入场')}</div>
+          ${active ? `<p>入场时间　${dateTime(active.checkInTime)}</p>
+            <button class="primary" data-act="out" data-id="${Number(active.id)}">${icon('door')}一键签退</button>` : entry}
+        </section>
+        <div class="between"><h2>我的有效卡</h2><small>${valid.length} 张</small></div>
+        ${valid.map(card => cardView(card,alerts)).join('') || empty('暂无有效会员卡')}
+        <section class="panel stack"><h2 class="row">${icon('notice')}场馆公告</h2>
+          ${notices.map((n,i) => `<button class="notice between" data-act="notice" data-id="${i}"><span>
+            ${n.pinned ? badge('PENDING','置顶') : ''} ${h(n.title)}<small>${dateTime(n.publishedAt)}</small></span>${icon('arrow')}</button>`).join('') || '<p class="muted">暂无公告</p>'}
+        </section>`;
+    }
+
+    // 按场馆日期生成连续七天。预约可能跨分页，取齐后再关联排课。
+    function week() {
+      const start = Date.parse(today());
+      return Array.from({length:7}, (_,i) => new Date(start+i*86400000).toISOString().slice(0,10));
+    }
+    async function myBookings(ticket) {
+      const bookings = [];
+      for (let i=1; ticket===version; i++) {
+        const result = await list('/course-bookings',50,i);
+        bookings.push(...result.records);
+        if (!result.records.length || bookings.length >= result.total) break;
+      }
+      return bookings;
+    }
+    async function groupCourses(ticket) {
+      const dates = week();
+      if (!dates.includes(day)) day = dates[0];
+      const selected = day;
+      const [schedules, bookings] = await Promise.all([
+        get('/schedules',{startDate:selected, endDate:selected}), myBookings(ticket)
+      ]);
+      const datePicker = dates.map((date,i) => `<button data-act="day" data-id="${date}" aria-pressed="${date===selected}">
+        <span>${i ? '周'+'日一二三四五六'[new Date(date).getUTCDay()] : '今天'}</span>${date.slice(-2)}</button>`).join('');
+      return `<div class="dates">${datePicker}</div><div class="between"><h2>${selected.slice(5).replace('-',' 月 ')} 日</h2>
+        <small>共 ${schedules.length} 节</small></div>` +
+        (schedules.map(s => {
+          const mine = bookings.find(b => b.scheduleId === s.id && b.status !== 'CANCELLED');
+          const left = Math.max(0, s.maxCapacity-s.bookedCount);
+          const open = s.status === 'SCHEDULED' && upcoming(s.scheduleDate,s.startTime);
+          let action = '';
+          if (open && !mine) action = `<button class="soft" data-act="book" data-id="${Number(s.id)}">${left ? '立即预约' : '加入候补'}</button>`;
+          if (open && ['BOOKED','WAITLISTED'].includes(mine?.status))
+            action = `<button class="soft danger" data-act="cancelGroup" data-id="${Number(mine.id)}">取消预约</button>`;
+          return `<article class="panel stack">
+            <div class="between"><h3>${h(s.courseName)}</h3>${mine ? badge(mine.status) : !open ? badge(s.status==='SCHEDULED'?'ONGOING':s.status,'不可预约') : ''}</div>
+            <b class="accent">${hour(s.startTime)} – ${hour(s.endTime)}</b>
+            <p>${h(s.coachName)} · ${h(s.roomName)}</p>
+            <div class="between"><small>余位 ${left} / ${h(s.maxCapacity)}</small>${action}</div>
+          </article>`;
+        }).join('') || empty('当天暂无团课，看看其他日期吧'));
+    }
+
+    async function privateLessons(ticket) {
+      const [orders, trainers, cards] = await Promise.all([
+        list('/private-trainings',30,page), get('/coaches',{status:'ACTIVE'}), get('/member-cards')
+      ]);
+      if (ticket !== version) return;
+      coaches = trainers;
+      packages = cards.filter(c => c.cardType === 'PRIVATE_PACKAGE' && usable(c, c.startDate > today() ? c.startDate : today()));
+      return `<div class="between"><h2>我的私教课</h2><button class="soft" data-act="newLesson">${icon('plus')}新建预约</button></div>` +
+        (orders.records.map(order => {
+          const coach = coaches.find(c => c.id === order.coachId);
+          const instructor = coach?.realName ? coach.realName + ' 教练' : order.coachId ? '教练 #' + order.coachId : '暂无教练信息';
+          const cancel = ['PENDING','CONFIRMED'].includes(order.status) && upcoming(order.trainingDate,order.startTime);
+          const rate = order.status === 'COMPLETED' && !order.rating;
+          return `<article class="panel stack">
+            <div class="between"><h3>${h(instructor)}</h3>${badge(order.status)}</div>
+            <b>${h(order.trainingDate)}　${hour(order.startTime)} – ${hour(order.endTime)}</b>
+            ${order.trainingGoal ? `<p>训练目标　${h(order.trainingGoal)}</p>` : ''}
+            ${order.coachRemark ? `<div class="reply">教练备注　${h(order.coachRemark)}</div>` : ''}
+            ${order.rating ? `<p class="warn">${h(order.rating)} 星　${h(order.reviewComment)}</p>` : ''}
+            ${cancel ? `<button class="soft danger" data-act="cancelPrivate" data-id="${Number(order.id)}">取消预约</button>` : ''}
+            ${rate ? `<button class="soft" data-act="rate" data-id="${Number(order.id)}">评价课程</button>` : ''}
+          </article>`;
+        }).join('') || empty('还没有私教预约')) + pagination(orders);
+    }
+    function lessonForm() {
+      if (!coaches.length || !packages.length) return toast(!coaches.length ? '暂无可预约教练' : '暂无可用私教课包，请联系前台');
+      showModal('新建私教预约', `<form id="lesson">
+        <label>教练<select name="coachId" required>${coaches.map(c => option(c.id,`${c.realName} · ${c.specialty || c.coachNo}`)).join('')}</select></label>
+        <label>私教课包<select name="cardId" required>${packages.map(c => option(c.id,`${c.planName} · ${c.cardNo} · 余 ${c.remainingTimes} 次`)).join('')}</select></label>
+        <label>训练日期<input type="date" name="trainingDate" min="${today()}" value="${today()}" required></label>
+        <div class="cols"><label>开始时间<input type="time" name="startTime" required></label>
+        <label>结束时间<input type="time" name="endTime" required></label></div>
+        <label>训练目标<textarea name="trainingGoal" maxlength="500" placeholder="选填，如增强核心力量"></textarea></label>
+        <button class="primary">提交预约</button></form>`);
+    }
+    function rateForm(id) {
+      showModal('评价私教课', `<form id="rating" data-id="${id}">
+        <div class="stars center" aria-label="评分">${[1,2,3,4,5].map(n => `<button type="button" data-act="star" data-id="${n}" aria-label="${n} 星" aria-pressed="true">★</button>`).join('')}</div>
+        <input type="hidden" name="rating" value="5">
+        <label>课程评价<textarea name="reviewComment" maxlength="500" placeholder="写下本次训练感受（选填）"></textarea></label>
+        <button class="primary">提交评价</button></form>`);
+    }
+
+    // 先保留全店设备用于生成分区选项，切换筛选条件时按接口查询明细。
+    async function storeView(ticket) {
+      const all = await get('/stores');
+      if (ticket !== version) return;
+      if (!all.length) return empty('暂无门店信息');
+      if (!all.some(s => s.id === storeId)) {
+        storeId = all[0].id;
+        zone = equipmentStatus = '';
+      }
+      const overview = await get(`/stores/${Number(storeId)}/equipments`);
+      if (ticket !== version) return;
+      stores = all;
+      equipment = overview.equipments;
+      const zones = [...new Set(equipment.map(e => e.zoneName).filter(Boolean))];
+      if (!zones.includes(zone)) zone = '';
+      const filtered = zone || equipmentStatus ? await filteredEquipment() : overview;
+      if (ticket !== version) return;
+      return `<div class="stores">${stores.map(s => `<button data-act="store" data-id="${Number(s.id)}" aria-pressed="${s.id===storeId}">
+          ${h(s.storeName)}<span>${label(s.status)} · ${h(s.currentInGymCount)} 人在场</span></button>`).join('')}</div>
+        <div id="summary">${storeSummary(filtered.store)}</div>
+        <div class="between"><h2>设备明细</h2><button class="text-btn row" data-act="refresh">${icon('refresh')}刷新状态</button></div>
+        <div class="cols">
+          <select id="zone" aria-label="设备分区">${option('','全部分区')}${zones.map(z => option(z,z,zone)).join('')}</select>
+          <select id="equipmentStatus" aria-label="设备状态">${option('','全部状态')}${['AVAILABLE','IN_USE','MAINTENANCE'].map(k => option(k,LABELS[k],equipmentStatus)).join('')}</select>
+        </div><div class="stack" id="devices">${equipmentList(filtered.equipments)}</div>`;
+    }
+    function storeSummary(s) {
+      return `<section class="panel stack">
+        <div class="between"><h2>${h(s.storeName)}</h2>${badge(s.status)}</div>
+        <p class="row">${icon('pin')}${h(s.address)}</p><p>营业时间　${h(s.businessHours)}</p>
+        <p>在场人数　<b>${h(s.currentInGymCount)} / ${h(s.maxCapacity)}</b> 人</p>
+        <div class="stats"><div><b class="accent">${h(s.availableEquipments)}</b>空闲</div>
+          <div><b class="warn">${h(s.inUseEquipments)}</b>使用中</div><div><b>${h(s.maintenanceEquipments)}</b>维护中</div></div>
+        <div class="between"><span>设备占用率</span><b>${h(s.occupancyRate)}%</b></div>
+        <progress aria-label="设备占用率" max="100" value="${Number(s.occupancyRate)}"></progress></section>`;
+    }
+    function equipmentList(items) {
+      return items.map(e => `<article class="panel stack"><div class="between"><h3>${h(e.equipmentName)}</h3>${badge(e.status)}</div>
+        <small>${h(e.zoneName)} · ${h(e.equipmentCode)}</small>${e.remark ? `<p>${h(e.remark)}</p>` : ''}
+        <small>更新于 ${dateTime(e.updatedAt)}</small></article>`).join('') || empty('暂无符合条件的设备');
+    }
+    function filteredEquipment() {
+      const params = {};
+      if (zone) params.zoneName = zone;
+      if (equipmentStatus) params.status = equipmentStatus;
+      return get(`/stores/${Number(storeId)}/equipments`, params);
+    }
+    async function filterStore() {
+      const ticket = ++version;
+      zone = $('#zone').value;
+      equipmentStatus = $('#equipmentStatus').value;
+      $('#devices').innerHTML = loading;
+      try {
+        const result = await filteredEquipment();
+        if (ticket !== version) return;
+        $('#summary').innerHTML = storeSummary(result.store);
+        $('#devices').innerHTML = equipmentList(result.equipments);
+      } catch (error) {
+        if (ticket !== version) return;
+        $('#devices').innerHTML = empty('设备加载失败，请刷新状态');
+        toast(error.message);
+      }
+    }
+
+    // 体重与体脂分别使用独立纵轴，标明量纲和数值范围，缺失值不视作零。
+    function trend(records, key, title, unit, color) {
+      const values = records.map((r,i) => ({x:20+280*i/Math.max(1,records.length-1), y:r[key]}))
+        .filter(p => p.y != null && Number.isFinite(Number(p.y)));
+      if (!values.length) return `<small>暂无${title}数据</small>`;
+      const min = Math.min(...values.map(p=>p.y)), max = Math.max(...values.map(p=>p.y));
+      const points = values.map(p => [p.x, max===min ? 28 : 47-38*(p.y-min)/(max-min)]);
+      return `<div><div class="between"><b>${title}（${unit}）</b><small>${min} – ${max} ${unit}</small></div>
+        <svg viewBox="0 0 320 75" width="100%" role="img" aria-label="${title}趋势">
+          <path d="M20 9H300 M20 28H300 M20 47H300" stroke="#dfebe9" stroke-dasharray="4 4"/>
+          <polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+          ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="${color}" stroke="white"/>`).join('')}
+          <g font-size="11" fill="#58706f" text-anchor="middle">
+            <text x="20" y="68">${h(records[0].recordDate.slice(5))}</text>
+            ${records.length>1 ? `<text x="300" y="68">${h(records.at(-1).recordDate.slice(5))}</text>` : ''}
+          </g></svg></div>`;
+    }
+    function bodyReport() {
+      const latest = metrics.at(-1);
+      if (!latest) return empty('暂无体测记录');
+      const recent = metrics.slice(-10);
+      return `<section class="panel stack">
+        <div class="between"><h2>最新体测</h2><small>${h(latest.recordDate)}</small></div>
+        <div class="stats">${[['weightKg','体重 kg'],['bodyFatRate','体脂 %'],['bmi','BMI']].map(([key,name]) =>
+          `<div><b>${h(latest[key] ?? '—')}</b><small>${name}</small></div>`).join('')}</div>
+        <small>身高 ${h(latest.heightCm ?? '—')} cm　肌肉量 ${h(latest.muscleMassKg ?? '—')} kg</small>
+        ${trend(recent,'weightKg','体重','kg','#00886d')}${trend(recent,'bodyFatRate','体脂率','%','#ea7034')}
+        ${latest.remark ? `<p class="reply">${h(latest.remark)}</p>` : ''}
+      </section>`;
+    }
+    function recordView(r) {
+      if (panel === 0) return `<article class="panel stack"><div class="between"><b>${dateTime(r.checkInTime)}</b>${badge(r.status)}</div>
+        ${r.checkOutTime ? `<small>签退 ${dateTime(r.checkOutTime)} · ${h(r.durationMinutes)} 分钟</small>` : ''}
+        ${r.remark ? `<p>${h(r.remark)}</p>` : ''}</article>`;
+      if (panel === 1) return `<article class="panel stack">
+        <div class="between"><b>${label(r.txType)}</b><h3>${money(r.amount)}</h3></div>
+        ${r.itemDesc ? `<p>${h(r.itemDesc)}</p>` : ''}
+        <div class="between"><span>${label(r.paymentMethod)}</span>${badge(r.status)}</div>
+        <small>${dateTime(r.createdAt)} · ${h(r.txNo)}</small></article>`;
+      return `<article class="panel stack">
+        <div class="between"><h3>${h(r.title)}</h3>${badge(r.status,r.status==='PENDING'?'待回复':'')}</div>
+        <small>${h(r.category)} · ${dateTime(r.createdAt)}</small><p class="prose">${h(r.content)}</p>
+        ${r.replyContent ? `<div class="reply prose">场馆回复　${h(r.replyContent)}<br>${dateTime(r.repliedAt)}</div>` : ''}</article>`;
+    }
+    function profileForms() {
+      return `<form id="profile" class="panel"><h3>个人资料</h3>
+        <label>姓名<input name="realName" value="${h(user.realName)}" maxlength="50" required></label>
+        <label>手机号<input name="phone" type="tel" value="${h(user.phone)}" pattern="[0-9]{11}" maxlength="11" required></label>
+        <label>邮箱<input name="email" type="email" value="${h(user.email)}" maxlength="254"></label>
+        <label>头像地址<input name="avatar" value="${h(user.avatar)}" maxlength="500" placeholder="选填"></label>
+        <button class="soft">保存资料</button></form>
+        <form id="password" class="panel"><h3>安全改密</h3>
+        <label>当前密码<input name="oldPassword" type="password" autocomplete="current-password" maxlength="72" required></label>
+        <label>新密码<input name="newPassword" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="6 至 72 位" required></label>
+        <button class="soft">修改密码</button></form>`;
+    }
+    function feedbackForm() {
+      showModal('提交意见反馈', `<form id="feedback">
+        <label>反馈分类<select name="category">${['场馆设施','课程预约','服务体验','其他'].map(c=>option(c,c)).join('')}</select></label>
+        <label>标题<input name="title" required maxlength="120"></label>
+        <label>反馈内容<textarea name="content" rows="5" maxlength="3000" required></textarea></label>
+        <button class="primary">提交反馈</button></form>`);
+    }
+    const logoutButton = '<button class="soft danger" data-act="logout">退出登录</button>';
+    async function accountView(ticket) {
+      const [history, data] = await Promise.all([
+        metrics || get(`/members/${Number(user.memberId)}/body-metrics`),
+        panel===3 ? null : list(['/checkins','/transactions','/feedbacks'][panel],20,page)
+      ]);
+      if (ticket !== version) return;
+      metrics = history.slice().sort((a,b)=>a.recordDate.localeCompare(b.recordDate) || a.id-b.id);
+      return bodyReport() + `<div class="segment" id="panels">${segments('panel',PANELS,panel)}</div>` +
+        (panel===2 ? '<button class="soft" data-act="feedback">新建反馈</button>' : '') +
+        (panel===3 ? profileForms() : (data.records.map(recordView).join('') || empty('暂无'+PANELS[panel])) + pagination(data)) +
+        logoutButton;
+    }
+
+    // 写请求串行执行，避免重复提交。失败时保留弹窗与输入，成功后重新查询服务端状态。
+    async function run(button, action) {
+      if (busy) return;
+      busy = true;
+      const previous = button?.innerHTML;
+      if (button) {
+        button.disabled = true;
+        button.innerHTML = '<span class="spinner" aria-label="正在提交"></span>';
+      }
+      try {
+        await action();
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        busy = false;
+        if (button?.isConnected) {
+          button.disabled = false;
+          button.innerHTML = previous;
+        }
+      }
+    }
+    function done(text) {
+      closeModal();
+      toast(text);
+      reload();
+    }
+    async function submit(form, data) {
+      switch (form.id) {
+        case 'settings':
+          try { base = normalizeBase(data.base); }
+          catch { throw new Error('请填写有效的 HTTP 或 HTTPS 接口地址'); }
+          save(BASE_KEY,base);
+          form.elements.base.value = base;
+          form.closest('details').open = false;
+          return toast('接口地址已保存');
+        case 'auth': return authenticate(data);
+        case 'entry':
+          await post('/checkins/in',{cardId:Number(data.cardId),remark:'会员自助签到'});
+          return done('入场成功，训练愉快');
+        case 'lesson':
+          data.coachId = Number(data.coachId);
+          data.cardId = Number(data.cardId);
+          if (data.startTime >= data.endTime) throw new Error('结束时间必须晚于开始时间');
+          if (!upcoming(data.trainingDate,data.startTime)) throw new Error('请选择尚未开始的时段');
+          if (!packages.some(c=>c.id===data.cardId && usable(c,data.trainingDate))) throw new Error('训练日期不在课包有效期内');
+          await post('/private-trainings',data);
+          page = 1;
+          return done('预约已提交，等待教练确认');
+        case 'rating':
+          await post(`/private-trainings/${Number(form.dataset.id)}/rate`,{rating:Number(data.rating),reviewComment:data.reviewComment});
+          return done('评价已提交');
+        case 'feedback':
+          await post('/feedbacks',data);
+          page = 1;
+          return done('感谢反馈，已提交');
+        case 'profile': {
+          const updated = await request('PUT','/auth/profile',data);
+          if (!checkRole(updated)) return;
+          user = updated;
+          return done('资料已更新');
+        }
+        case 'password':
+          if (data.oldPassword === data.newPassword) throw new Error('新密码须与当前密码不同');
+          await request('PUT','/auth/password',data);
+          form.reset();
+          return toast('密码已修改');
+      }
+    }
+    async function mutate(action,id) {
+      switch (action) {
+        case 'out':
+          await post(`/checkins/${id}/out`);
+          return done('已签退');
+        case 'book': {
+          const result = await post('/course-bookings',{scheduleId:id,allowWaitlist:true});
+          return done(result.status==='WAITLISTED' ? '已加入候补' : '预约成功');
+        }
+        case 'cancelGroup':
+          await post(`/course-bookings/${id}/cancel`,{reason:'会员主动取消'});
+          return done('已取消团课预约');
+        case 'cancelPrivate':
+          await post(`/private-trainings/${id}/cancel`);
+          return done('已取消私教预约');
+        case 'logout':
+          try { await post('/auth/logout'); }
+          finally { if (token) signOut('已退出登录'); }
+          return;
+      }
+    }
+    document.addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      run(event.submitter, async () => {
+        const data = Object.fromEntries(new FormData(form));
+        for (const key of Object.keys(data)) {
+          if (!/password/i.test(key)) data[key] = data[key].trim();
+          if (form.elements.namedItem(key).required && !data[key].trim()) throw new Error('请完整填写必填项');
+        }
+        await submit(form,data);
+      });
+    });
+    document.addEventListener('click', event => {
+      const button = event.target.closest('button[data-act]');
+      if (!button || busy || button.disabled) return;
+      const action = button.dataset.act, id = Number(button.dataset.id);
+      switch (action) {
+        case 'mode': return setMode(id);
+        case 'demo':
+          $('#auth').elements.phone.value = DEMOS[id][2];
+          $('#auth').elements.code.value = '123456';
+          document.querySelectorAll('.demo button').forEach(b => b.setAttribute('aria-pressed',String(b===button)));
+          return;
+        case 'default': $('#settings').elements.base.value = DEFAULT_BASE; return;
+        case 'tab': return navigate(id);
+        case 'refresh': metrics = null; return reload();
+        case 'page': page = id; window.scrollTo(0,0); return reload();
+        case 'lesson': lesson = id; page = 1; return reload();
+        case 'day': day = button.dataset.id; return reload();
+        case 'panel': panel = id; page = 1; return reload();
+        case 'store': storeId = id; zone = equipmentStatus = ''; return reload();
+        case 'close': return closeModal();
+        case 'notice': {
+          const news = notices[id];
+          return showModal(news.title,`<small>${dateTime(news.publishedAt)}</small><p class="prose mt-3">${h(news.content)}</p>`);
+        }
+        case 'newLesson': return lessonForm();
+        case 'rate': return rateForm(id);
+        case 'star':
+          $('#rating').elements.rating.value = id;
+          document.querySelectorAll('.stars button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.id)<=id)));
+          return;
+        case 'feedback': return feedbackForm();
+        case 'cancelGroup':
+        case 'cancelPrivate':
+          if (!window.confirm('确定取消这次预约吗？')) return;
+      }
+      run(button,()=>mutate(action,id));
+    });
+    document.addEventListener('change', event => {
+      if (['zone','equipmentStatus'].includes(event.target.id)) filterStore();
+    });
+    modal.addEventListener('cancel', event => {
+      event.preventDefault();
+      if (!busy) closeModal();
+    });
+    async function start() {
+      if (!token) return renderLogin();
+      try { enter(await get('/auth/me'), token); }
+      catch (error) { if (token) signOut(error.message); }
+    }
+    start();
+  </script>
+</body>
+</html>
