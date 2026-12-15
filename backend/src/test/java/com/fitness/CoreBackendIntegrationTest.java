@@ -18,10 +18,12 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationRunner;
@@ -35,9 +37,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,6 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CoreBackendIntegrationTest {
     private static final String API = "/api/v1";
     private static final String AUTH = API + "/auth";
+    private static final String SMS_LOGIN = AUTH + "/sms-login";
     private static final String MEMBERS = API + "/members";
     private static final String PLANS = API + "/card-plans";
     private static final String CARDS = API + "/member-cards";
@@ -92,6 +97,102 @@ class CoreBackendIntegrationTest {
                 .andExpect(jsonPath("$.data.role").value(role))
                 .andExpect(jsonPath("$.data.passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "http://localhost:9000", "http://127.0.0.1:4321"})
+    void localH5PreflightAllowsBearerHeadersWithoutCredentials(String origin) throws Exception {
+        mvc.perform(options(SMS_LOGIN).header(HttpHeaders.ORIGIN, origin)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization, Content-Type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, "Authorization, Content-Type"))
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS));
+    }
+
+    @Test
+    void rejectsNonLocalH5Preflight() throws Exception {
+        mvc.perform(options(SMS_LOGIN).header(HttpHeaders.ORIGIN, "http://localhost.example.org:9000")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"phone,123456", "mobile,4321", "account,1234567890"})
+    @Transactional
+    void smsLoginIssuesMemberJwtAndRecordsAudit(String field, String code) throws Exception {
+        JsonNode data = ok(send(post(SMS_LOGIN), null, Map.of(field, "13800138005", "code", code)));
+        assertThat(data.path("user").path("role").asText()).isEqualTo("MEMBER");
+        assertThat(data.path("user").path("username").asText()).isEqualTo("member1");
+        JsonNode me = ok(mvc.perform(authorized(get(AUTH + "/me"), data.path("token").asText())));
+        assertThat(me).isEqualTo(data.path("user"));
+        assertAuthAudit("SMS_LOGIN", me.path("id").asLong());
+    }
+
+    @Test
+    @Transactional
+    void smsLoginRejectsUnknownOrDisabledMember() throws Exception {
+        send(post(SMS_LOGIN), null, Map.of("phone", "13900000999", "code", "123456"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("手机号未注册或账号不存在"));
+        jdbc.update("UPDATE sys_user SET status = 'DISABLED' WHERE phone = '13800138005'");
+        send(post(SMS_LOGIN), null, Map.of("phone", "13800138005", "code", "123456"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("账号已停用"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"13800138001", "13800138002", "13800138003"})
+    void smsLoginRejectsNonMembers(String phone) throws Exception {
+        send(post(SMS_LOGIN), null, Map.of("phone", phone, "code", "123456"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("该账号请使用账号密码登录"))
+                .andExpect(jsonPath("$.data.token").doesNotExist());
+    }
+
+    @Test
+    void smsLoginValidatesPhoneAndPlaceholderCode() throws Exception {
+        for (var body : List.of(Map.of("phone", "13800138005"), Map.of("code", "123456"),
+                Map.of("phone", "1380013800X", "code", "123456"), Map.of("phone", "13800138005", "code", "    "),
+                Map.of("phone", "13800138005", "code", "123"), Map.of("phone", "13800138005", "code", "12345678901"))) {
+            send(post(SMS_LOGIN), null, body).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(400));
+        }
+    }
+
+    @Nested
+    @TestPropertySource(properties = "fitness.auth.demo-sms-login-enabled=false")
+    class DemoSmsDisabled {
+        @Test
+        void rejectsEvenActiveMembers(@Autowired MockMvc disabledMvc) throws Exception {
+            disabledMvc.perform(post(SMS_LOGIN).contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(Map.of("phone", "13800138005", "code", "123456"))))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("当前环境未开启演示验证码登录"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"admin", "staff", "coach1", "member1"})
+    @Transactional
+    void logoutRecordsAuthenticatedOperator(String account) throws Exception {
+        String token = login(account);
+        mvc.perform(authorized(post(AUTH + "/logout"), token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data").isEmpty());
+        assertAuthAudit("LOGOUT", jdbc.queryForObject("SELECT id FROM sys_user WHERE username = ?", Long.class, account));
+    }
+
+    @Test
+    void logoutRequiresBearerToken() throws Exception {
+        mvc.perform(post(AUTH + "/logout")).andExpect(status().isUnauthorized());
+    }
+
+    private void assertAuthAudit(String action, long operatorId) {
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM audit_log WHERE module = 'AUTH' AND action = ? AND operator_id = ?
+                """, Integer.class, action, operatorId)).isEqualTo(1);
     }
 
     @Test

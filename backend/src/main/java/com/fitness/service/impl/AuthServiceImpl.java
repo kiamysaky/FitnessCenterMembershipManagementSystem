@@ -11,6 +11,7 @@ import com.fitness.config.security.LoginUser;
 import com.fitness.dto.ChangePasswordRequest;
 import com.fitness.dto.LoginRequest;
 import com.fitness.dto.RegisterRequest;
+import com.fitness.dto.SmsLoginRequest;
 import com.fitness.dto.UpdateProfileRequest;
 import com.fitness.entity.MemberProfile;
 import com.fitness.entity.SysUser;
@@ -25,6 +26,7 @@ import com.fitness.vo.UserVO;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,11 +42,13 @@ public class AuthServiceImpl implements AuthService {
     private final AccountDirectory accounts;
     private final AuditLogService audit;
     private final BusinessTime time;
+    private final boolean demoSmsLoginEnabled;
     private final String dummyPasswordHash;
 
     public AuthServiceImpl(SysUserMapper users, MemberProfileMapper profiles, BCryptPasswordEncoder encoder,
                            JwtTokens tokens, MemberService memberService, AccountDirectory accounts,
-                           AuditLogService audit, BusinessTime time) {
+                           AuditLogService audit, BusinessTime time,
+                           @Value("${fitness.auth.demo-sms-login-enabled}") boolean demoSmsLoginEnabled) {
         this.users = users;
         this.profiles = profiles;
         this.encoder = encoder;
@@ -53,6 +57,7 @@ public class AuthServiceImpl implements AuthService {
         this.accounts = accounts;
         this.audit = audit;
         this.time = time;
+        this.demoSmsLoginEnabled = demoSmsLoginEnabled;
         this.dummyPasswordHash = encoder.encode(UUID.randomUUID().toString());
     }
 
@@ -65,6 +70,34 @@ public class AuthServiceImpl implements AuthService {
         if (!matches(request.getPassword(), hash) || user == null) {
             throw BusinessException.unauthorized("用户名或密码错误");
         }
+        return issueLogin(user);
+    }
+
+    /** 演示验证码不校验短信内容，必须先检查开关和会员身份。 */
+    @Override
+    public LoginVO smsLogin(SmsLoginRequest request) {
+        if (!demoSmsLoginEnabled) {
+            throw BusinessException.forbidden("当前环境未开启演示验证码登录");
+        }
+        SysUser user = users.selectOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getPhone, request.getPhone()));
+        if (user == null) {
+            throw BusinessException.unauthorized("手机号未注册或账号不存在");
+        }
+        if (user.getRole() != Role.MEMBER) {
+            throw BusinessException.forbidden("该账号请使用账号密码登录");
+        }
+        LoginVO login = issueLogin(user);
+        audit.record(toLoginUser(user, login.getUser().getMemberId(), null), "AUTH", "SMS_LOGIN", "会员演示验证码登录");
+        return login;
+    }
+
+    @Override
+    public void logout(LoginUser operator) {
+        audit.record(operator, "AUTH", "LOGOUT", "退出登录");
+    }
+
+    /** 两种登录方式共用账号状态校验、令牌签发和资料组装。 */
+    private LoginVO issueLogin(SysUser user) {
         requireActive(user);
         return new LoginVO(tokens.issue(user), toView(user, memberProfile(user), coachId(user)));
     }
@@ -85,8 +118,7 @@ public class AuthServiceImpl implements AuthService {
                 throw BusinessException.unauthorized("登录凭证已失效，请重新登录");
             }
             MemberProfile member = memberProfile(user);
-            return new LoginUser(user.getId(), user.getUsername(), user.getRealName(), user.getRole(),
-                    member == null ? null : member.getId(), coachId(user));
+            return toLoginUser(user, member == null ? null : member.getId(), coachId(user));
         } catch (JwtException | IllegalArgumentException error) {
             throw BusinessException.unauthorized("登录凭证无效或已过期");
         }
@@ -158,6 +190,10 @@ public class AuthServiceImpl implements AuthService {
 
     private Long coachId(SysUser user) {
         return user.getRole() == Role.COACH ? users.findCoachId(user.getId()) : null;
+    }
+
+    private LoginUser toLoginUser(SysUser user, Long memberId, Long coachId) {
+        return new LoginUser(user.getId(), user.getUsername(), user.getRealName(), user.getRole(), memberId, coachId);
     }
 
     private UserVO toView(SysUser user, MemberProfile member, Long coachId) {
