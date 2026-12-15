@@ -23,7 +23,6 @@ const auth = useAuthStore()
 const theme = useThemeStore()
 const paletteOpen = ref(false)
 const filters = [{ value: false, label: '全部' }, { value: true, label: '仅未读' }]
-const roleShapes = { ADMIN: 'Cookie9Sided', STAFF: 'Gem', COACH: 'Sunny', MEMBER: 'Flower' } as const
 const router = useRouter()
 const route = useRoute()
 const menuOpen = ref(false)
@@ -80,19 +79,19 @@ function changePassword() {
     validate: (body) => body.newPassword === body.confirmation ? undefined : '两次输入的新密码不一致',
     async submit({ oldPassword, newPassword }) {
       await authApi.password({ oldPassword, newPassword })
-      auth.logout()
+      auth.clearSession()
       await router.replace({ name: 'login' })
     },
     success: '密码已更新，请重新登录',
   })
 }
 
-function accountAction(command: string) {
+async function accountAction(command: string) {
   if (command === 'profile') editProfile()
   if (command === 'password') changePassword()
   if (command === 'logout') {
-    auth.logout()
-    void router.replace({ name: 'login' })
+    await auth.signOut()
+    await router.replace({ name: 'login' })
   }
 }
 </script>
@@ -144,7 +143,7 @@ function accountAction(command: string) {
           </el-badge>
           <el-dropdown trigger="click" @command="accountAction">
             <button type="button" class="account-button" aria-label="账号菜单">
-              <M3ShapeBadge :shape="auth.role && roleShapes[auth.role]" variant="tertiary" :size="44">
+              <M3ShapeBadge :shape="auth.isAdmin ? 'Cookie9Sided' : 'Gem'" variant="tertiary" :size="44">
                 {{ auth.user?.realName?.slice(0, 1) || '健' }}
               </M3ShapeBadge>
               <span class="account-name">{{ auth.user?.realName }}<small v-if="auth.role">{{ roles[auth.role] }}</small></span>

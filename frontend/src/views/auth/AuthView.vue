@@ -1,99 +1,61 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import {
-  Avatar, Calendar, Check, CreditCard, Lock, Medal, Moon, Phone, Right,
-  Service, Sunny, TrendCharts, User, UserFilled,
+  Calendar, Check, CreditCard, Lock, Medal, Moon, Right, Service, Sunny, TrendCharts, User,
 } from '@element-plus/icons-vue'
-import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
 import M3LoadingIndicator from '@/components/m3/M3LoadingIndicator.vue'
 import M3PolygonButton from '@/components/m3/M3PolygonButton.vue'
 import M3ShapeBadge from '@/components/m3/M3ShapeBadge.vue'
-import { authApi } from '@/api/auth'
-import { useAuthStore } from '@/stores/auth'
+import { mobilePaths, useAuthStore } from '@/stores/auth'
 import { presets, useThemeStore } from '@/stores/theme'
-import { fieldErrors, registerFields, type Fields } from '@/utils/forms'
+import { fieldErrors, type Fields } from '@/utils/forms'
 import { M3Shapes } from '@/utils/m3Shapes'
-import type { LoginRequest, RegisterRequest } from '@/types/requests'
+import type { LoginRequest } from '@/types/requests'
 
 const auth = useAuthStore()
 const theme = useThemeStore()
 const route = useRoute()
 const router = useRouter()
-const registering = computed(() => route.name === 'register')
 const login = reactive({ account: '', password: '' })
-const registration = reactive({ username: '', password: '', realName: '', phone: '' })
 const errors = ref<Record<string, string>>({})
 const busy = ref(false)
 const fields: Fields<LoginRequest> = [
-  { name: 'account', label: '用户名或手机号', required: true, maxLength: 50, span: true, placeholder: '请输入用户名或手机号' },
-  { name: 'password', label: '密码', required: true, type: 'password', maxLength: 72, span: true, placeholder: '请输入密码' },
+  { name: 'account', label: '用户名或手机号', required: true, maxLength: 50, placeholder: '请输入用户名或手机号' },
+  { name: 'password', label: '密码', required: true, type: 'password', maxLength: 72, placeholder: '请输入密码' },
 ]
-const modes = computed(() => [
-  { value: false, label: '登录', disabled: busy.value },
-  { value: true, label: '注册', disabled: busy.value },
-])
-const formFields = computed(() => registering.value ? registerFields : fields)
-const model = computed<Record<string, string>>(() => registering.value ? registration : login)
-const fieldIcons = { account: User, username: User, password: Lock, realName: Avatar, phone: Phone }
-const autocomplete = computed(() => ({
-  account: 'username', username: 'username', realName: 'name', phone: 'tel',
-  password: registering.value ? 'new-password' : 'current-password',
-}))
+const fieldIcons = { account: User, password: Lock }
+const autocomplete = { account: 'username', password: 'current-password' }
 const demos = [
   { account: 'admin', name: '管理员', shape: 'SoftBurst', icon: Medal, variant: 'tonal' },
   { account: 'staff', name: '前台', shape: 'Cookie6Sided', icon: Service, variant: 'surface' },
-  { account: 'coach1', name: '教练', shape: 'Clover4Leaf', icon: Avatar, variant: 'warning' },
-  { account: 'member1', name: '会员', shape: 'Sunny', icon: UserFilled, variant: 'tertiary' },
 ] as const
 const demoPassword = '123456'
-const activeDemo = computed(() => !registering.value && login.password === demoPassword ? login.account : '')
+const activeDemo = computed(() => login.password === demoPassword ? login.account : '')
 const highlights = [
   { label: '会员卡务', icon: CreditCard },
   { label: '课程预约', icon: Calendar },
   { label: '体测趋势', icon: TrendCharts },
 ]
 
-// 页面模式由路由决定，使浏览器前进、后退与连接按钮始终同步。
-function changeMode(register: boolean) {
-  if (register !== registering.value) void router.push({ name: register ? 'register' : 'login' })
-}
-
-watch(registering, () => { errors.value = {} })
-
-async function fillDemo(account: string) {
-  if (registering.value) await router.push({ name: 'login' })
+function fillDemo(account: string) {
   Object.assign(login, { account, password: demoPassword })
   errors.value = {}
 }
 
 async function submit() {
   if (busy.value) return
-  const create = registering.value
-  errors.value = create ? fieldErrors(registration, registerFields) : fieldErrors(login, fields)
+  errors.value = fieldErrors(login, fields)
   if (Object.keys(errors.value).length) return
   busy.value = true
   try {
-    if (create) {
-      const body: RegisterRequest = {
-        ...registration, username: registration.username.trim(), realName: registration.realName.trim(), phone: registration.phone.trim(),
-      }
-      await authApi.register(body)
-      login.account = body.username
-      login.password = ''
-      Object.assign(registration, { username: '', password: '', realName: '', phone: '' })
-      ElMessage.success('会员账号已创建，请登录')
-      await router.replace({ name: 'login' })
-    } else {
-      await auth.login({ account: login.account.trim(), password: login.password })
-      const redirect = route.query.redirect
-      const target = typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
-        && !router.resolve(redirect).meta.guest ? redirect : '/'
-      await router.replace(target)
-    }
+    await auth.login({ account: login.account.trim(), password: login.password })
+    const redirect = route.query.redirect
+    const target = typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+      && !router.resolve(redirect).meta.guest ? redirect : '/dashboard'
+    await router.replace(target)
   } catch {
-    // 请求错误由拦截器显示。
+    // 请求错误和移动端引导已由拦截器或认证状态层提示。
   } finally {
     busy.value = false
   }
@@ -181,8 +143,7 @@ async function submit() {
 
       <section class="auth-card" aria-labelledby="auth-title">
         <header class="auth-tools">
-          <M3ConnectedGroup :model-value="registering" :options="modes" aria-label="登录或注册"
-            @update:model-value="changeMode" />
+          <p class="eyebrow">Staff login</p>
           <div class="appearance">
             <div role="group" class="palette" aria-label="主题色">
               <button v-for="preset in presets" :key="preset.hue" type="button"
@@ -201,20 +162,18 @@ async function submit() {
         </header>
 
         <div class="auth-heading">
-          <p class="eyebrow">{{ registering ? 'Member registration' : 'Account login' }}</p>
-          <h2 id="auth-title">{{ registering ? '创建会员账号' : '欢迎回来' }}</h2>
-          <p class="muted">{{ registering ? '填写资料即可注册健身中心会员。' : '登录后进入您的工作台或会员中心。' }}</p>
+          <h2 id="auth-title">管理后台登录</h2>
+          <p class="muted">仅供管理员与前台使用</p>
         </div>
 
         <el-form label-position="top" :aria-busy="busy" @submit.prevent="submit">
-          <div :key="route.name" class="auth-fields">
-            <el-form-item v-for="field in formFields" :key="field.name" :label="field.label"
-              :error="errors[field.name]" :class="{ wide: field.span }">
-              <el-input v-model="model[field.name]" :name="field.name" :prefix-icon="fieldIcons[field.name]"
+          <div class="auth-fields">
+            <el-form-item v-for="field in fields" :key="field.name" :label="field.label"
+              :error="errors[field.name]">
+              <el-input v-model="login[field.name]" :name="field.name" :prefix-icon="fieldIcons[field.name]"
                 :type="field.type || 'text'" :show-password="field.type === 'password'"
                 :maxlength="field.maxLength" :minlength="field.minLength"
                 :placeholder="field.placeholder || '请输入' + field.label"
-                :inputmode="field.name === 'phone' ? 'tel' : undefined"
                 :autocomplete="autocomplete[field.name]"
                 aria-required="true" :aria-invalid="!!errors[field.name]"
                 @input="delete errors[field.name]" />
@@ -222,7 +181,7 @@ async function submit() {
           </div>
           <button class="auth-submit" type="submit" :disabled="busy">
             <M3LoadingIndicator v-if="busy" :size="26" />
-            {{ registering ? '注册会员' : '登录' }}
+            登录
             <Right v-if="!busy" aria-hidden="true" />
           </button>
         </el-form>
@@ -244,6 +203,16 @@ async function submit() {
               <small>{{ demo.account }}</small>
             </button>
           </div>
+        </section>
+
+        <section class="mobile-guide" aria-labelledby="mobile-heading">
+          <h3 id="mobile-heading">会员端与教练端已迁移至独立单文件 H5</h3>
+          <dl>
+            <dt><strong>会员端 H5</strong>支持手机验证码快捷登录</dt>
+            <dd><code>{{ mobilePaths.MEMBER }}</code></dd>
+            <dt><strong>教练端 H5</strong>支持教练账号登录与一键消课</dt>
+            <dd><code>{{ mobilePaths.COACH }}</code></dd>
+          </dl>
         </section>
       </section>
     </div>
@@ -358,7 +327,6 @@ h1 span { display: block; color: color-mix(in srgb, var(--md-sys-color-primary) 
 }
 .auth-tools, .appearance, .palette { display: flex; align-items: center }
 .auth-tools { justify-content: space-between; flex-wrap: wrap; gap: 8px }
-.auth-tools :deep(.connected button) { padding-inline: 21px }
 .appearance { gap: 12px }
 .palette button {
   cursor: pointer;
@@ -392,17 +360,16 @@ h1 span { display: block; color: color-mix(in srgb, var(--md-sys-color-primary) 
 .palette button:hover { transform: scale(1.12) }
 .palette button:active { transform: scale(.94) }
 .palette button:active::before { border-radius: 6px }
-.auth-heading { margin: 28px 0 24px }
+.auth-heading { margin: 12px 0 20px }
 .eyebrow { display: flex; align-items: center; gap: 9px }
 .eyebrow::before { content: ''; height: 3px; width: 24px; border-radius: 4px; background: currentColor }
 h2 { font: var(--md-sys-typescale-headline-medium-emphasized); margin: 6px 0 }
 .auth-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
   margin-bottom: 24px;
 }
-.wide { grid-column: 1 / -1 }
 .auth-fields .el-form-item { margin: 0 }
 .auth-fields :deep(.el-form-item__label) { font: var(--md-sys-typescale-label-large-emphasized) }
 .auth-fields :deep(.el-input__wrapper) { min-height: 52px; padding-inline: 16px; border-radius: 16px }
@@ -431,16 +398,18 @@ h2 { font: var(--md-sys-typescale-headline-medium-emphasized); margin: 6px 0 }
 .auth-submit:disabled { cursor: progress }
 .auth-submit .indicator { color: inherit }
 
-.demo-section { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 22px }
+.demo-section { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px }
 h3 { font: var(--md-sys-typescale-title-small-emphasized) }
 .demo-section .split span, .demo-grid small { font: var(--md-sys-typescale-body-small); color: var(--muted) }
-.demo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px }
+.demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px }
 .demo-grid button {
   display: grid;
-  gap: 2px;
-  justify-items: center;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  text-align: left;
+  column-gap: 12px;
   cursor: pointer;
-  padding: 12px 4px;
+  padding: 12px 6px;
   border: none;
   border-radius: var(--md-sys-shape-corner-large);
   color: var(--ink);
@@ -448,7 +417,7 @@ h3 { font: var(--md-sys-typescale-title-small-emphasized) }
   font: var(--md-sys-typescale-label-large-emphasized);
   transition: transform var(--spatial-fast), border-radius var(--spatial-fast), background-color var(--effects-fast);
 }
-.demo-grid .shape-badge { margin-bottom: 4px; transition: transform var(--spatial-fast), fill var(--effects-fast) }
+.demo-grid .shape-badge { grid-row: span 2; align-self: center; transition: transform var(--spatial-fast), fill var(--effects-fast) }
 .demo-grid .shape-badge.surface {
   fill: var(--md-sys-color-success-container);
   color: var(--md-sys-color-on-success-container);
@@ -467,26 +436,32 @@ h3 { font: var(--md-sys-typescale-title-small-emphasized) }
 .demo-grid button:enabled:active { transform: scale(.94); border-radius: 12px }
 .demo-grid button:disabled { cursor: default; opacity: .6 }
 
-@media (min-width: 921px) and (max-height: 760px) {
-  .auth-card { padding-block: 24px }
-  .auth-heading { margin: 20px 0 }
+.mobile-guide {
+  margin-top: 18px;
+  padding: 16px 20px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+  font: var(--md-sys-typescale-body-small);
 }
-@container (width < 450px) {
-  .platform-mobile .auth-tools { flex-direction: column-reverse; align-items: stretch }
-  .platform-mobile .appearance { justify-content: space-between }
-  .platform-mobile .auth-tools :deep(.connected button) { flex: 1 }
+.mobile-guide dl, .mobile-guide dd { margin: 0 }
+.mobile-guide dt { margin-top: 10px; color: var(--muted) }
+.mobile-guide strong { margin-right: 10px; color: var(--ink) }
+.mobile-guide code { color: var(--md-sys-color-primary); overflow-wrap: anywhere; user-select: all }
+
+@media (min-width: 921px) and (max-height: 800px) {
+  .auth-card { padding-block: 20px }
+  .auth-heading { margin: 4px 0 14px }
+  .auth-fields { gap: 12px; margin-bottom: 16px }
+  .demo-section { margin-top: 16px; padding-top: 12px }
+  .demo-grid, .mobile-guide { margin-top: 10px }
 }
 @container (width < 395px) {
-  .auth-tools { flex-direction: column-reverse; align-items: stretch; gap: 16px }
-  .appearance { justify-content: space-between }
-  .auth-tools :deep(.connected button) { flex: 1 }
-  .auth-fields { grid-template-columns: minmax(0, 1fr) }
-}
-@container (width < 300px) {
-  .demo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .platform-mobile .auth-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px }
-  .platform-mobile .appearance { display: contents }
-  .platform-mobile .palette { grid-area: 1 / 1 / 2 / -1; justify-content: space-between }
+  .auth-tools { justify-content: flex-end }
+  .auth-tools .eyebrow { display: none }
+  .appearance { width: 100%; justify-content: space-between; gap: 4px }
+  .palette { display: flex; flex-wrap: wrap }
+  .demo-grid button { column-gap: 6px }
+  .mobile-guide { padding: 14px }
 }
 @media (max-width: 1100px) {
   .highlights { gap: 6px; inset-inline: 4% }

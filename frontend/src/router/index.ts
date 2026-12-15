@@ -16,8 +16,6 @@ declare module 'vue-router' {
   }
 }
 
-const coach = ['COACH'] as const
-const member = ['MEMBER'] as const
 const office = officeRoles
 const accounts = ['ADMIN'] as const
 const officeViews: RouteRecordRaw[] = [
@@ -35,26 +33,7 @@ const officeViews: RouteRecordRaw[] = [
   { path: 'system', name: 'system', component: () => import('@/views/office/SystemAdminView.vue'), meta: { title: '系统治理', roles: accounts, group: '系统', icon: 'Setting' } },
 ]
 
-const coachViews: RouteRecordRaw[] = [
-  { path: 'coach', name: 'coach', component: () => import('@/views/coach/CoachWorkbenchView.vue'), meta: { title: '教练总览', roles: coach, group: '教练工作台', icon: 'DataAnalysis' } },
-  { path: 'coach/schedules', name: 'coach-schedules', component: () => import('@/views/office/SchedulesView.vue'), meta: { title: '我的团课', roles: coach, group: '教练工作台', icon: 'Calendar' } },
-  { path: 'coach/private-trainings', name: 'coach-private', component: () => import('@/views/shared/PrivateTrainingsView.vue'), meta: { title: '我的私教', roles: coach, group: '教练工作台', icon: 'List' } },
-  { path: 'coach/students', name: 'coach-students', component: () => import('@/views/coach/StudentsView.vue'), meta: { title: '我的学员', roles: coach, group: '教练工作台', icon: 'User' } },
-  { path: 'coach/notices', name: 'coach-notices', component: () => import('@/views/shared/NoticesFeedbackView.vue'), meta: { title: '场馆公告', roles: coach, group: '场馆', icon: 'Bell' } },
-]
-
-const memberViews: RouteRecordRaw[] = [
-  { path: 'member', name: 'member', component: () => import('@/views/member/MemberHomeView.vue'), meta: { title: '我的首页', roles: member, group: '会员中心', icon: 'House' } },
-  { path: 'member/courses', name: 'member-courses', component: () => import('@/views/member/CourseHallView.vue'), meta: { title: '团课选课', roles: member, group: '训练与健康', icon: 'Calendar' } },
-  { path: 'member/private-trainings', name: 'member-private', component: () => import('@/views/shared/PrivateTrainingsView.vue'), meta: { title: '我的私教', roles: member, group: '训练与健康', icon: 'List' } },
-  { path: 'member/metrics', name: 'member-metrics', component: () => import('@/views/member/MyMetricsView.vue'), meta: { title: '我的体测', roles: member, group: '训练与健康', icon: 'TrendCharts' } },
-  { path: 'member/checkins', name: 'member-checkins', component: () => import('@/views/shared/CheckinsView.vue'), meta: { title: '我的签到', roles: member, group: '会员服务', icon: 'CircleCheck' } },
-  { path: 'member/bills', name: 'member-bills', component: () => import('@/views/shared/FinanceView.vue'), meta: { title: '消费账单', roles: member, group: '会员服务', icon: 'Wallet' } },
-  { path: 'member/notices', name: 'member-notices', component: () => import('@/views/shared/NoticesFeedbackView.vue'), meta: { title: '公告与反馈', roles: member, group: '会员服务', icon: 'ChatDotRound' } },
-]
-
-export const workspaceRoutes = [...officeViews, ...coachViews, ...memberViews]
-const home: Record<Role, string> = { ADMIN: '/dashboard', STAFF: '/dashboard', COACH: '/coach', MEMBER: '/member' }
+export const workspaceRoutes = officeViews
 
 export function createAppRouter(pinia: Pinia) {
   const auth = useAuthStore(pinia)
@@ -62,8 +41,8 @@ export function createAppRouter(pinia: Pinia) {
     history: createWebHistory(),
     scrollBehavior: () => ({ top: 0 }),
     routes: [
-      { path: '/login', name: 'login', component: () => import('@/views/auth/AuthView.vue'), meta: { title: '登录', guest: true } },
-      { path: '/register', name: 'register', component: () => import('@/views/auth/AuthView.vue'), meta: { title: '会员注册', guest: true } },
+      { path: '/login', name: 'login', component: () => import('@/views/auth/AuthView.vue'), meta: { title: '管理后台登录', guest: true } },
+      { path: '/register', redirect: '/login' },
       { path: '/', component: () => import('@/layout/MainLayout.vue'), children: workspaceRoutes },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
@@ -71,7 +50,7 @@ export function createAppRouter(pinia: Pinia) {
 
   onSessionExpired(() => {
     const current = router.currentRoute.value
-    auth.logout()
+    auth.clearSession()
     activeForm.value = undefined
     if (current.matched.length && !current.meta.guest) {
       void router.replace({ name: 'login', query: { redirect: current.fullPath } })
@@ -80,14 +59,16 @@ export function createAppRouter(pinia: Pinia) {
 
   router.beforeEach(async (to) => {
     try { await auth.restore() } catch {
-      if (!to.meta.guest) return { name: 'login', query: { redirect: to.fullPath } }
+      // 请求或角色校验失败已提示，未恢复后台身份时只允许访问登录页。
     }
-    if (to.meta.guest) return auth.role ? home[auth.role] : true
-    if (!auth.role) return { name: 'login', query: to.path === '/' ? {} : { redirect: to.fullPath } }
-    if (to.path === '/') return home[auth.role]
+    if (!auth.isOffice) {
+      if (to.meta.guest) return true
+      return { name: 'login', query: to.path === '/' ? {} : { redirect: to.fullPath } }
+    }
+    if (to.meta.guest || to.path === '/') return '/dashboard'
     if (to.meta.roles && !auth.allows(to.meta.roles)) {
       ElMessage.warning('当前账号没有此页面的访问权限')
-      return home[auth.role]
+      return '/dashboard'
     }
   })
 
