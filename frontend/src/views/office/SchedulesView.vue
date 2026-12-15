@@ -9,7 +9,6 @@ import M3PolygonButton from '@/components/m3/M3PolygonButton.vue'
 import OfficeRecords from './OfficeRecords.vue'
 import PageHeading from '@/components/PageHeading.vue'
 import PagePager from '@/components/PagePager.vue'
-import { useAuthStore } from '@/stores/auth'
 import { scheduleStatuses } from '@/types/enums'
 import type { ScheduleRequest } from '@/types/requests'
 import type { CourseScheduleVO } from '@/types/responses'
@@ -17,13 +16,11 @@ import { addDays, monday, timeLabel, today } from '@/utils/format'
 import { choices, openForm, runAction } from '@/utils/forms'
 import { useLocalPage, useQuery } from '@/utils/query'
 
-const auth = useAuthStore()
 const week = ref(monday())
 const end = computed(() => addDays(week.value, 6))
-const canView = computed(() => auth.isOffice || auth.user?.coachId != null)
 const { data, loading, failed, reload } = useQuery(() => schedulesApi.list({
-  startDate: week.value, endDate: end.value, coachId: auth.isOffice ? undefined : auth.user?.coachId ?? undefined,
-}), canView.value)
+  startDate: week.value, endDate: end.value,
+}))
 const rows = computed(() => data.value ?? [])
 const { page, pageSize, visible } = useLocalPage(rows)
 const selected = ref<CourseScheduleVO>()
@@ -31,7 +28,7 @@ const rosterOpen = ref(false)
 const currentSchedule = computed(() => rows.value.find(row => row.id === selected.value?.id) ?? selected.value)
 watch(week, () => {
   page.value = 1
-  if (canView.value) void reload()
+  void reload()
 })
 const isFull = (row: CourseScheduleVO) => row.bookedCount >= row.maxCapacity
 const weekday = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'short' })
@@ -79,59 +76,56 @@ function setWeek(event: Event) {
 }
 </script>
 <template>
-  <PageHeading :title="auth.isOffice ? '团课排课' : '我的团课'" eyebrow="Weekly schedule" description="按周查看场次、候补名单和出勤情况。">
-    <template #actions><el-button v-if="auth.isOffice" :icon="Plus" type="primary" @click="edit()">新建排课</el-button></template>
+  <PageHeading title="团课排课" eyebrow="Weekly schedule" description="按周查看场次、候补名单和出勤情况。">
+    <template #actions><el-button :icon="Plus" type="primary" @click="edit()">新建排课</el-button></template>
   </PageHeading>
   <section class="section-card office-panel">
-    <el-alert v-if="!canView" title="当前账号未绑定教练档案" type="warning" :closable="false" show-icon />
-    <template v-else>
-      <div class="toolbar split">
-        <div class="week-control week-navigation">
-          <M3PolygonButton aria-label="上一周" title="上一周" @click="week = addDays(week, -7)"><ArrowLeft /></M3PolygonButton>
-          <div class="week-control">
-            <input class="native-date" type="date" aria-label="选择排课周" :value="week" @change="setWeek" />
-            <span class="muted">至 {{ end }}</span>
-          </div>
-          <M3PolygonButton aria-label="下一周" title="下一周" @click="week = addDays(week, 7)"><ArrowRight /></M3PolygonButton>
-        </div>
+    <div class="toolbar split">
+      <div class="week-control week-navigation">
+        <M3PolygonButton aria-label="上一周" title="上一周" @click="week = addDays(week, -7)"><ArrowLeft /></M3PolygonButton>
         <div class="week-control">
-          <el-button @click="week = monday()">本周</el-button>
-          <el-button :icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
+          <input class="native-date" type="date" aria-label="选择排课周" :value="week" @change="setWeek" />
+          <span class="muted">至 {{ end }}</span>
         </div>
+        <M3PolygonButton aria-label="下一周" title="下一周" @click="week = addDays(week, 7)"><ArrowRight /></M3PolygonButton>
       </div>
-      <OfficeRecords :loading="loading" :failed="failed" :empty="!rows.length" empty-text="本周暂无排课" @retry="reload">
-        <article v-for="row in visible" :key="row.id" class="session">
-          <div class="session-time" :class="{ today: row.scheduleDate === today() }">
-            <time :datetime="row.scheduleDate">{{ row.scheduleDate }} · {{ weekday.format(new Date(row.scheduleDate)) }}</time>
-            <strong>{{ timeLabel(row.startTime) }}–{{ timeLabel(row.endTime) }}</strong>
+      <div class="week-control">
+        <el-button @click="week = monday()">本周</el-button>
+        <el-button :icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
+      </div>
+    </div>
+    <OfficeRecords :loading="loading" :failed="failed" :empty="!rows.length" empty-text="本周暂无排课" @retry="reload">
+      <article v-for="row in visible" :key="row.id" class="session">
+        <div class="session-time" :class="{ today: row.scheduleDate === today() }">
+          <time :datetime="row.scheduleDate">{{ row.scheduleDate }} · {{ weekday.format(new Date(row.scheduleDate)) }}</time>
+          <strong>{{ timeLabel(row.startTime) }}–{{ timeLabel(row.endTime) }}</strong>
+        </div>
+        <div class="lesson">
+          <h2>{{ row.courseName }}</h2>
+          <span>{{ row.coachName || '未指定教练' }} · {{ row.roomName }}</span>
+        </div>
+        <div class="occupancy" :class="{ full: isFull(row) }">
+          <div class="split">
+            <strong>{{ isFull(row) ? '已满员' : '已预约' }}</strong>
+            <span>{{ row.bookedCount }} / {{ row.maxCapacity }} 人</span>
           </div>
-          <div class="lesson">
-            <h2>{{ row.courseName }}</h2>
-            <span>{{ row.coachName || '未指定教练' }} · {{ row.roomName }}</span>
-          </div>
-          <div class="occupancy" :class="{ full: isFull(row) }">
-            <div class="split">
-              <strong>{{ isFull(row) ? '已满员' : '已预约' }}</strong>
-              <span>{{ row.bookedCount }} / {{ row.maxCapacity }} 人</span>
-            </div>
-            <M3WavyProgress :aria-label="row.courseName + ' 上座率'" :value="row.bookedCount" :max="row.maxCapacity" />
-          </div>
-          <div class="attendance">
-            <el-tag :type="row.status === 'CANCELLED' ? 'danger' : 'info'">{{ scheduleStatuses[row.status] }}</el-tag>
-            <span>出勤率 {{ row.attendanceRate }}%</span>
-            <small class="office-meta">已签到 {{ row.checkedInCount }} 人 · 缺席 {{ row.noShowCount }} 人</small>
-          </div>
-          <div class="page-actions">
-            <el-button @click="roster(row)">预约名单</el-button>
-            <template v-if="auth.isOffice && row.status !== 'CANCELLED'">
-              <el-button text type="primary" @click="edit(row)">编辑</el-button>
-              <el-button text type="danger" @click="cancelSchedule(row)">取消</el-button>
-            </template>
-          </div>
-        </article>
-      </OfficeRecords>
-      <PagePager v-model="page" :total="rows.length" :page-size="pageSize" />
-    </template>
+          <M3WavyProgress :aria-label="row.courseName + ' 上座率'" :value="row.bookedCount" :max="row.maxCapacity" />
+        </div>
+        <div class="attendance">
+          <el-tag :type="row.status === 'CANCELLED' ? 'danger' : 'info'">{{ scheduleStatuses[row.status] }}</el-tag>
+          <span>出勤率 {{ row.attendanceRate }}%</span>
+          <small class="office-meta">已签到 {{ row.checkedInCount }} 人 · 缺席 {{ row.noShowCount }} 人</small>
+        </div>
+        <div class="page-actions">
+          <el-button @click="roster(row)">预约名单</el-button>
+          <template v-if="row.status !== 'CANCELLED'">
+            <el-button text type="primary" @click="edit(row)">编辑</el-button>
+            <el-button text type="danger" @click="cancelSchedule(row)">取消</el-button>
+          </template>
+        </div>
+      </article>
+    </OfficeRecords>
+    <PagePager v-model="page" :total="rows.length" :page-size="pageSize" />
   </section>
   <el-drawer v-model="rosterOpen" class="office-drawer" :title="currentSchedule ? currentSchedule.courseName + ' · 预约与候补' : '预约与候补'"
     size="min(890px, 96vw)" destroy-on-close>

@@ -50,7 +50,6 @@ export interface CoachRequest {
   userId?: number; coachNo?: string; specialty: string; certification?: string
   hourlyRate?: number; bio?: string; status?: CoachStatus; account?: RegisterRequest
 }
-export interface CoachWorkbenchFilter { coachId?: number; weekStart?: string; month?: string }
 export interface PrivateTrainingFilter extends PageRequest, DateRange {
   memberId?: number; coachId?: number; status?: TrainingStatus
 }
@@ -59,7 +58,6 @@ export interface PrivateTrainingRequest {
   startTime: string; endTime: string; trainingGoal?: string
 }
 export interface TrainingCompleteRequest { coachRemark: string }
-export interface TrainingRateRequest { rating: number; reviewComment?: string }
 
 export interface CheckinFilter extends PageRequest, DateRange { memberId?: number; status?: CheckinStatus }
 export interface CheckinRequest { memberId?: number; cardId?: number; keyword?: string; remark?: string }
@@ -73,7 +71,6 @@ export interface ConsumeRequest {
 
 export interface AnnouncementRequest { title: string; content: string; pinned: boolean; status?: AnnouncementStatus }
 export interface FeedbackFilter extends PageRequest { memberId?: number; status?: FeedbackStatus }
-export interface FeedbackRequest { category: string; title: string; content: string }
 export interface FeedbackReplyRequest { replyContent?: string; status?: FeedbackStatus }
 export interface NotificationFilter extends PageRequest { unreadOnly?: boolean }
 export interface AuditLogFilter extends PageRequest, DateRange { operatorId?: number; module?: string; action?: string }

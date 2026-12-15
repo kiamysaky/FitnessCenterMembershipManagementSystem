@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { checkinsApi } from '@/api/operations'
 import { membersApi } from '@/api/members'
@@ -10,9 +10,7 @@ import M3PolygonButton from '@/components/m3/M3PolygonButton.vue'
 import M3ConnectedGroup from '@/components/m3/M3ConnectedGroup.vue'
 import OfficeRecords from '@/views/office/OfficeRecords.vue'
 import MemberPicker from '@/components/MemberPicker.vue'
-import PageHeading from '@/components/PageHeading.vue'
 import PagePager from '@/components/PagePager.vue'
-import { useAuthStore } from '@/stores/auth'
 import { checkinStatuses } from '@/types/enums'
 import type { CheckinFilter, CheckinRequest } from '@/types/requests'
 import type { CheckinVO } from '@/types/responses'
@@ -20,12 +18,11 @@ import { timestamp } from '@/utils/format'
 import { choices, idRule, openForm, runAction } from '@/utils/forms'
 import { usePage } from '@/utils/query'
 
-const auth = useAuthStore()
 const filter = reactive<CheckinFilter>({})
 const keyword = ref('')
 const memberLabels = reactive(new Map<number, string>())
 const tabs = [{ value: 'active', label: '实时在场' }, { value: 'history', label: '签到记录' }]
-const tab = ref(auth.isOffice ? 'active' : 'history')
+const tab = ref('active')
 const { data, loading, failed, page, pageSize, reload, search } = usePage(paging => checkinsApi.list({
   ...paging, memberId: filter.memberId, status: tab.value === 'active' ? 'IN_GYM' : filter.status || undefined,
   startDate: tab.value === 'history' ? filter.startDate || undefined : undefined,
@@ -36,16 +33,16 @@ watch(tab, () => {
   data.value = undefined
   void search()
 })
-const columns = computed<Column<CheckinVO>[]>(() => [
-  ...(auth.isOffice ? [{ key: 'memberId', label: '会员', width: 150,
-    format: (row: CheckinVO) => memberLabels.get(row.memberId) ?? '会员 ID ' + row.memberId } as const] : []),
+const columns: Column<CheckinVO>[] = [
+  { key: 'memberId', label: '会员', width: 150,
+    format: row => memberLabels.get(row.memberId) ?? '会员 ID ' + row.memberId },
   { key: 'cardId', label: '会员卡 ID', width: 100 },
   { key: 'checkInTime', label: '入场时间', width: 147, format: row => timestamp(row.checkInTime) },
   { key: 'checkOutTime', label: '签退时间', width: 147, format: row => timestamp(row.checkOutTime) },
   { key: 'durationMinutes', label: '在场时长（分钟）', width: 135 },
   { key: 'status', label: '状态', tags: checkinStatuses }, { key: 'remark', label: '备注' },
-])
-if (auth.isOffice) watch(data, (result) => {
+]
+watch(data, (result) => {
   const ids = new Set(result?.records.map(row => row.memberId))
   for (const id of ids) {
     if (memberLabels.has(id)) continue
@@ -55,7 +52,7 @@ if (auth.isOffice) watch(data, (result) => {
   }
 })
 let interval: number
-onMounted(() => { if (auth.isOffice) interval = window.setInterval(() => {
+onMounted(() => { interval = window.setInterval(() => {
   if (!document.hidden && !loading.value) void reload()
 }, 30000) })
 onUnmounted(() => window.clearInterval(interval))
@@ -90,7 +87,7 @@ function exit(row: CheckinVO) {
 </script>
 
 <template>
-  <header v-if="auth.isOffice" class="office-hero gate">
+  <header class="office-hero gate">
     <div class="office-label">
       <M3ShapeBadge shape="Cookie9Sided" variant="primary" :size="124" aria-label="实时在场人数">
         <strong :class="{ many: (data?.activeInGymCount ?? 0) > 99 }">{{ failed ? '—' : data?.activeInGymCount ?? '—' }}</strong>
@@ -112,14 +109,13 @@ function exit(row: CheckinVO) {
       </div>
     </form>
   </header>
-  <PageHeading v-else title="我的签到" eyebrow="Visit history" description="按日期和签到状态查询每次入场、签退时间与在场时长。" />
   <section class="section-card office-panel">
-    <div v-if="auth.isOffice" class="toolbar split">
+    <div class="toolbar split">
       <M3ConnectedGroup v-model="tab" :options="tabs" aria-label="签到视图" />
       <el-button :icon="Refresh" :loading="loading" @click="reload">刷新</el-button>
     </div>
     <form class="toolbar" @submit.prevent="search">
-      <MemberPicker v-if="auth.isOffice" v-model="filter.memberId" />
+      <MemberPicker v-model="filter.memberId" />
       <template v-if="tab === 'history'">
         <el-select v-model="filter.status" placeholder="全部签到状态" aria-label="签到状态" clearable>
           <el-option v-for="item in choices(checkinStatuses)" :key="item.value" v-bind="item" />
@@ -129,7 +125,7 @@ function exit(row: CheckinVO) {
       </template>
       <el-button :icon="Search" type="primary" native-type="submit" :loading="loading">查询</el-button>
     </form>
-    <OfficeRecords v-if="auth.isOffice && tab === 'active'" :loading="loading && !data" :failed="failed" :empty="!data?.records.length"
+    <OfficeRecords v-if="tab === 'active'" :loading="loading && !data" :failed="failed" :empty="!data?.records.length"
       empty-text="当前暂无在场会员" @retry="reload">
       <div class="office-grid" :inert="loading">
         <article v-for="row in data?.records" :key="row.id" class="office-tile">
@@ -151,7 +147,7 @@ function exit(row: CheckinVO) {
       </div>
     </OfficeRecords>
     <DataTable v-else :rows="data?.records ?? []" :columns="columns" :failed="failed" :loading="loading" empty-text="暂无签到记录">
-      <template v-if="auth.isOffice" #actions="{ row }">
+      <template #actions="{ row }">
         <el-button v-if="row.status === 'IN_GYM'" type="primary" text @click="exit(row)">签退</el-button>
       </template>
     </DataTable>

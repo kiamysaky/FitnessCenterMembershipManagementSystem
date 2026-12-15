@@ -159,20 +159,6 @@ export interface CoachVO {
   realName: string | null
 }
 
-export interface CoachWorkbenchVO {
-  coachId: number
-  weekStart: string
-  month: string
-  courseSchedules: CourseScheduleVO[]
-  privateTrainings: PrivateTrainingVO[]
-  students: MemberVO[]
-  completedGroupLessons: number
-  completedPrivateLessons: number
-  studentVisits: number
-  avgRating: number | null
-  monthlyAvgRating: number | null
-}
-
 export interface CourseBookingVO {
   id: number
   scheduleId: number

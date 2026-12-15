@@ -16,16 +16,14 @@ export function onSessionExpired(handler: () => void) {
   handleExpiredSession = handler
 }
 
-const publicPaths = new Set(['/auth/login', '/auth/register'])
-
 client.interceptors.request.use((config) => {
   const token = readToken()
-  if (token && !publicPaths.has(config.url ?? '')) config.headers.set('Authorization', 'Bearer ' + token)
+  if (token && config.url !== '/auth/login') config.headers.set('Authorization', 'Bearer ' + token)
   return config
 })
 
 function reportError(code: number | undefined, message: string | undefined, config?: AxiosRequestConfig) {
-  if (code === 401 && !publicPaths.has(config?.url ?? '')) {
+  if (code === 401 && config?.url !== '/auth/login') {
     if (config?.headers?.Authorization !== 'Bearer ' + readToken()) return
     handleExpiredSession()
     ElMessage.warning({ message: '登录已失效，请重新登录', grouping: true })

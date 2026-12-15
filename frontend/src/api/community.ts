@@ -1,6 +1,6 @@
 import { get, patch, post, put, remove } from '@/utils/request'
 import type { AnnouncementStatus } from '@/types/enums'
-import type { AnnouncementRequest, FeedbackFilter, FeedbackReplyRequest, FeedbackRequest, NotificationFilter, PageRequest } from '@/types/requests'
+import type { AnnouncementRequest, FeedbackFilter, FeedbackReplyRequest, NotificationFilter, PageRequest } from '@/types/requests'
 import type { AnnouncementVO, FeedbackVO, NotificationPageVO, PageResult } from '@/types/responses'
 
 export const announcementsApi = {
@@ -11,7 +11,6 @@ export const announcementsApi = {
 }
 export const feedbackApi = {
   list: (query?: FeedbackFilter) => get<PageResult<FeedbackVO>>('/feedbacks', query),
-  create: (body: FeedbackRequest) => post<FeedbackVO>('/feedbacks', body),
   reply: (id: number, body: FeedbackReplyRequest) => post<FeedbackVO>(`/feedbacks/${id}/reply`, body),
 }
 export const notificationsApi = {
