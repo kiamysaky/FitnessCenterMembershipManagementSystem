@@ -16,6 +16,13 @@ public class MemberAccess {
         this.members = members;
     }
 
+    /** 工作台学员档案允许读取未取消的预约关系，不扩大体测读写权限。 */
+    void requireStudent(long memberId, long coachId) {
+        if (!members.isWorkbenchStudent(memberId, coachId)) {
+            throw BusinessException.forbidden("无权访问该会员的数据");
+        }
+    }
+
     public void requireVisible(long memberId, LoginUser user) {
         boolean allowed = switch (user.getRole()) {
             case ADMIN, STAFF -> true;

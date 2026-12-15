@@ -11,6 +11,9 @@ public interface MemberCardService {
     /** 在数据权限范围内查询会员持卡。 */
     List<MemberCardVO> list(Long memberId, LoginUser operator);
 
+    /** 按工作台已锁定的教练身份校验学员归属并读取全部持卡。 */
+    List<MemberCardVO> listForStudent(long memberId, long coachId);
+
     /** 办卡并同步记账、积分和审计。 */
     MemberCardVO openCard(OpenCardRequest request, LoginUser operator);
 

@@ -155,7 +155,7 @@ public class PrivateTrainingServiceImpl implements PrivateTrainingService {
         }
         eligibility.deductUse(card, time.now());
         booking.setStatus(TrainingStatus.COMPLETED);
-        booking.setCoachRemark(remark.trim());
+        booking.setCoachRemark(remark == null || remark.isBlank() ? "教练已完成授课消课" : remark);
         save(booking);
         return toView(booking);
     }

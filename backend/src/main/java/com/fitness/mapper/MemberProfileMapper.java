@@ -8,6 +8,19 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 public interface MemberProfileMapper extends BaseMapper<MemberProfile> {
+    /** 工作台档案还覆盖待确认私教和候补团课，体测、原有台账沿用原归属规则。 */
+    String STUDENT_LESSONS = """
+            SELECT member_id, status = 'COMPLETED' AS completed FROM private_training_booking
+            WHERE coach_id = #{coachId} AND status IN ('PENDING', 'CONFIRMED', 'COMPLETED')
+            UNION ALL
+            SELECT b.member_id, b.status = 'CHECKED_IN' FROM course_booking b
+            JOIN course_schedule s ON s.id = b.schedule_id
+            WHERE s.coach_id = #{coachId} AND s.status != 'CANCELLED' AND b.status != 'CANCELLED'
+            """;
+
+    @Select("SELECT EXISTS(SELECT 1 FROM (" + STUDENT_LESSONS + ") WHERE member_id = #{memberId})")
+    boolean isWorkbenchStudent(@Param("memberId") long memberId, @Param("coachId") long coachId);
+
     String COACH_MEMBERS = """
             SELECT member_id FROM private_training_booking
             WHERE coach_id = #{coachId} AND status IN ('CONFIRMED', 'COMPLETED')

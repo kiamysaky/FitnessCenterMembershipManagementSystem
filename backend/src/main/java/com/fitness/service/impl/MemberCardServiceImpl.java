@@ -71,8 +71,18 @@ public class MemberCardServiceImpl implements MemberCardService {
 
     @Override
     public List<MemberCardVO> list(Long memberId, LoginUser operator) {
+        return listCards(scopedCards(memberId, operator));
+    }
+
+    @Override
+    public List<MemberCardVO> listForStudent(long memberId, long coachId) {
+        access.requireStudent(memberId, coachId);
+        return listCards(Wrappers.<MemberCard>lambdaQuery().eq(MemberCard::getMemberId, memberId));
+    }
+
+    private List<MemberCardVO> listCards(LambdaQueryWrapper<MemberCard> query) {
         LocalDate today = time.today();
-        List<MemberCard> visibleCards = cards.selectList(scopedCards(memberId, operator).orderByDesc(MemberCard::getId));
+        List<MemberCard> visibleCards = cards.selectList(query.orderByDesc(MemberCard::getId));
         if (visibleCards.isEmpty()) {
             return List.of();
         }

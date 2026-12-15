@@ -8,6 +8,7 @@ import com.fitness.config.security.RequireRoles;
 import com.fitness.dto.ScheduleRequest;
 import com.fitness.service.CourseService;
 import com.fitness.vo.CourseScheduleVO;
+import com.fitness.vo.ScheduleConsumeVO;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -61,6 +62,14 @@ public class CourseScheduleController {
             @Valid @RequestBody ScheduleRequest request,
             @RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
         return Result.ok(service.updateSchedule(id, request, operator));
+    }
+
+    /** 一键签到该场次尚未核销的正式预约。 */
+    @PostMapping("/{id}/consume-checkin")
+    @RequireRoles({Role.ADMIN, Role.STAFF, Role.COACH})
+    public Result<ScheduleConsumeVO> consumeCheckin(@PathVariable @Positive long id,
+            @RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
+        return Result.ok(service.consumeCheckin(id, operator));
     }
 
     /** 取消排课并处理关联预约。 */

@@ -7,6 +7,7 @@ import com.fitness.dto.CourseRequest;
 import com.fitness.dto.ScheduleRequest;
 import com.fitness.vo.CourseScheduleVO;
 import com.fitness.vo.CourseVO;
+import com.fitness.vo.ScheduleConsumeVO;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -31,4 +32,7 @@ public interface CourseService {
     CourseScheduleVO updateSchedule(long id, ScheduleRequest request, LoginUser operator);
 
     void deleteSchedule(long id, LoginUser operator);
+
+    /** 批量核销指定团课场次的正式预约。 */
+    ScheduleConsumeVO consumeCheckin(long id, LoginUser operator);
 }
