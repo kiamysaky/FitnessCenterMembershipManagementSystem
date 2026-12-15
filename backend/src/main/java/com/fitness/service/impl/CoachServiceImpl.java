@@ -19,11 +19,20 @@ import com.fitness.mapper.SysUserMapper;
 import com.fitness.service.AuditLogService;
 import com.fitness.service.CoachService;
 import com.fitness.service.CourseService;
+import com.fitness.service.MemberCardService;
 import com.fitness.service.MemberService;
 import com.fitness.service.PrivateTrainingService;
+import com.fitness.vo.CoachPendingReminderVO;
+import com.fitness.vo.CoachProfileVO;
+import com.fitness.vo.CoachStudentDetailVO;
+import com.fitness.vo.CoachStudentSummaryVO;
+import com.fitness.vo.CoachTodayOverviewVO;
 import com.fitness.vo.CoachVO;
 import com.fitness.vo.CoachWorkbenchVO;
+import com.fitness.vo.CourseScheduleVO;
+import com.fitness.vo.MemberCardVO;
 import com.fitness.vo.MemberVO;
+import com.fitness.vo.PrivateTrainingVO;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -49,6 +58,7 @@ public class CoachServiceImpl implements CoachService {
     private final BCryptPasswordEncoder encoder;
     private final MemberAccess access;
     private final MemberService memberService;
+    private final MemberCardService memberCards;
     private final CourseService courses;
     private final PrivateTrainingService privateTrainings;
     private final AuditLogService audit;
@@ -56,7 +66,7 @@ public class CoachServiceImpl implements CoachService {
 
     public CoachServiceImpl(CoachProfileMapper coaches, SysUserMapper users, MemberProfileMapper members,
                             CoachReportMapper reports, AccountDirectory accounts, BCryptPasswordEncoder encoder,
-                            MemberAccess access, MemberService memberService, CourseService courses,
+                            MemberAccess access, MemberService memberService, MemberCardService memberCards, CourseService courses,
                             PrivateTrainingService privateTrainings, AuditLogService audit, BusinessTime time) {
         this.coaches = coaches;
         this.users = users;
@@ -66,6 +76,7 @@ public class CoachServiceImpl implements CoachService {
         this.encoder = encoder;
         this.access = access;
         this.memberService = memberService;
+        this.memberCards = memberCards;
         this.courses = courses;
         this.privateTrainings = privateTrainings;
         this.audit = audit;
@@ -118,9 +129,8 @@ public class CoachServiceImpl implements CoachService {
         return toView(coach, users.selectById(coach.getUserId()));
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public CoachWorkbenchVO summary(Long coachId, LocalDate weekStart, YearMonth month, LoginUser operator) {
+    /** 工作台统一锁定教练本人，管理员须明确指定所查教练。 */
+    private CoachProfile workbenchCoach(Long coachId, LoginUser operator) {
         Long owner = coachId;
         if (operator.getRole() == Role.COACH) {
             owner = access.requireCoachId(operator);
@@ -132,7 +142,53 @@ public class CoachServiceImpl implements CoachService {
             throw new BusinessException("请选择教练");
         }
 
-        CoachProfile coach = requireCoach(owner);
+        return requireCoach(owner);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CoachProfileVO profile(Long coachId, LoginUser operator) {
+        CoachProfile coach = workbenchCoach(coachId, operator);
+        SysUser user = users.selectById(coach.getUserId());
+        return new CoachProfileVO(coach.getId(), user.getId(), user.getUsername(), user.getRealName(), user.getPhone(),
+                coach.getCoachNo(), coach.getSpecialty(), coach.getCertification(), coach.getHourlyRate(),
+                coach.getBio(), coach.getAvgRating(), coach.getStatus());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CoachTodayOverviewVO today(Long coachId, LoginUser operator) {
+        CoachProfileVO coach = profile(coachId, operator);
+        LocalDate today = time.today();
+        List<CourseScheduleVO> groups = courses.listSchedules(null, coach.coachId(), today, today, null);
+        List<PrivateTrainingVO> lessons = privateTrainings.coachWeek(coach.coachId(), today, today);
+        List<CoachPendingReminderVO> reminders = reports.pendingReminders(coach.coachId());
+        return new CoachTodayOverviewVO(today.toString(), coach, groups.size(), lessons.size(),
+                groups.size() + lessons.size(), reminders.size(), groups, lessons, reminders);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CoachStudentSummaryVO> students(Long coachId, LoginUser operator) {
+        CoachProfile coach = workbenchCoach(coachId, operator);
+        return reports.students(coach.getId(), time.today().toString());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CoachStudentDetailVO studentDetail(Long coachId, long memberId, LoginUser operator) {
+        long owner = workbenchCoach(coachId, operator).getId();
+        // 管理员代查同样须先校验学员与所选教练的关系。
+        List<MemberCardVO> cards = memberCards.listForStudent(memberId, owner);
+        return new CoachStudentDetailVO(memberService.get(memberId, operator), cards,
+                reports.privateLessons(owner, memberId), reports.groupBookings(owner, memberId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CoachWorkbenchVO summary(Long coachId, LocalDate weekStart, YearMonth month, LoginUser operator) {
+        CoachProfile coach = workbenchCoach(coachId, operator);
+        long owner = coach.getId();
         LocalDate firstDay = (weekStart == null ? time.today() : weekStart)
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         YearMonth reportMonth = month == null ? YearMonth.from(time.today()) : month;

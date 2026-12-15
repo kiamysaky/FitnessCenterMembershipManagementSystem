@@ -56,9 +56,9 @@ public class MemberController {
         return Result.ok(service.create(request, operator));
     }
 
-    /** 读取会员档案，会员只能查看本人。 */
+    /** 读取会员档案，教练限名下学员，会员限本人。 */
     @GetMapping("/{id}")
-    @RequireRoles({Role.ADMIN, Role.STAFF, Role.MEMBER})
+    @RequireRoles({Role.ADMIN, Role.STAFF, Role.COACH, Role.MEMBER})
     public Result<MemberVO> get(@PathVariable @Positive long id,
                                 @RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
         return Result.ok(service.get(id, operator));

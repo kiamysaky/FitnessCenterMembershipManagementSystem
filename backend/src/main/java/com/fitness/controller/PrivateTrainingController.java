@@ -69,9 +69,9 @@ public class PrivateTrainingController {
     @PostMapping("/{id}/complete")
     @RequireRoles({Role.ADMIN, Role.COACH})
     public Result<PrivateTrainingVO> complete(@PathVariable @Positive long id,
-            @Valid @RequestBody TrainingCompleteRequest request,
+            @Valid @RequestBody(required = false) TrainingCompleteRequest request,
             @RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
-        return Result.ok(service.complete(id, request.getCoachRemark(), operator));
+        return Result.ok(service.complete(id, request == null ? null : request.getCoachRemark(), operator));
     }
 
     /** 取消尚未开始的预约。 */

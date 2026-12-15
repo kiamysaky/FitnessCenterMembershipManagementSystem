@@ -67,7 +67,10 @@ class BusinessBackendIntegrationTest {
     private static final String SCHEDULES = API + "/schedules";
     private static final String BOOKINGS = API + "/course-bookings";
     private static final String COACHES = API + "/coaches";
-    private static final String WORKBENCH = API + "/coach-workbench/summary";
+    private static final String COACH_HOME = API + "/coach-workbench";
+    private static final String WORKBENCH = COACH_HOME + "/summary";
+    private static final String STUDENTS = COACH_HOME + "/students";
+    private static final String CONSUME = SCHEDULES + "/{id}/consume-checkin";
     private static final String TRAINING = API + "/private-trainings";
     private static final String CHECKINS = API + "/checkins";
     private static final String TRANSACTIONS = API + "/transactions";
@@ -307,6 +310,189 @@ class BusinessBackendIntegrationTest {
                 .andExpect(jsonPath("$.data.monthlyAvgRating").value(4));
         send(get(WORKBENCH).param("coachId", "2"), coach1).andExpect(status().isForbidden());
         send(get(WORKBENCH).param("coachId", "1"), admin).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("教练首页仅统计今日未取消课程，待办包含跨日团课和待确认、已确认私教")
+    void coachTodayAndReminders() throws Exception {
+        String today = time.today().toString();
+        jdbc.update("UPDATE course_schedule SET schedule_date = ? WHERE id = 1", today);
+        jdbc.update("UPDATE course_schedule SET schedule_date = ?, status = 'CANCELLED' WHERE id = 4", today);
+        jdbc.update("UPDATE private_training_booking SET coach_id = 1, training_date = ? WHERE id = 2", today);
+        jdbc.update("UPDATE private_training_booking SET coach_id = 1, training_date = ?, status = 'CANCELLED' WHERE id = 1", today);
+        long pending = id(send(post(TRAINING), member2, training(1, time.today().plusDays(8), "10:00", "11:00")));
+        send(get(COACH_HOME + "/today"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.date").value(today))
+                .andExpect(jsonPath("$.data.coach.username").value("coach1"))
+                .andExpect(jsonPath("$.data.todayGroupCount").value(1))
+                .andExpect(jsonPath("$.data.todayPrivateCount").value(1))
+                .andExpect(jsonPath("$.data.todayTotalCourses").value(2))
+                .andExpect(jsonPath("$.data.todaySchedules[*].id", contains(1)))
+                .andExpect(jsonPath("$.data.todayPrivateTrainings[*].id", contains(2)))
+                .andExpect(jsonPath("$.data.pendingConsumeCount").value(3))
+                .andExpect(jsonPath("$.data.pendingReminders[*].type", contains("PRIVATE", "GROUP", "PRIVATE")))
+                .andExpect(jsonPath("$.data.pendingReminders[*].targetId", contains(2, 1, (int) pending)))
+                .andExpect(jsonPath("$.data.pendingReminders[*].pendingCount", contains(1, 2, 1)))
+                .andExpect(jsonPath("$.data.pendingReminders[0].title").value(containsString("王芳")))
+                .andExpect(jsonPath("$.data.pendingReminders[0].title").value(containsString("进阶核心训练")))
+                .andExpect(jsonPath("$.data.pendingReminders[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.pendingReminders[1].title").value("全身燃脂 HIIT"))
+                .andExpect(jsonPath("$.data.pendingReminders[1].roomName").value("团课厅 A"))
+                .andExpect(jsonPath("$.data.pendingReminders[1].startTime").value("18:30"))
+                .andExpect(jsonPath("$.data.pendingReminders[2].status").value("PENDING"));
+    }
+
+    @Test
+    @DisplayName("个人资料完整且不含口令，工作台限制本人或指定教练的管理员访问")
+    void coachProfileAndScope() throws Exception {
+        for (String path : List.of("/today", "/profile", "/students", "/students/2")) {
+            send(get(COACH_HOME + path).param("coachId", "2"), coach1).andExpect(status().isForbidden());
+            send(get(COACH_HOME + path), member1).andExpect(status().isForbidden());
+            send(get(COACH_HOME + path), staff).andExpect(status().isForbidden());
+            send(get(COACH_HOME + path), admin).andExpect(status().isBadRequest());
+            send(get(COACH_HOME + path).param("coachId", "2"), admin).andExpect(status().isOk());
+        }
+        send(get(COACH_HOME + "/profile"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.coachId").value(1)).andExpect(jsonPath("$.data.userId").value(3))
+                .andExpect(jsonPath("$.data.username").value("coach1")).andExpect(jsonPath("$.data.realName").value("陈浩"))
+                .andExpect(jsonPath("$.data.phone").value("13800138003"))
+                .andExpect(jsonPath("$.data.coachNo").value("C2026001"))
+                .andExpect(jsonPath("$.data.specialty").value("减脂塑形,力量训练"))
+                .andExpect(jsonPath("$.data.certification").value("国家健身教练职业资格"))
+                .andExpect(jsonPath("$.data.hourlyRate").value(260))
+                .andExpect(jsonPath("$.data.bio").isNotEmpty()).andExpect(jsonPath("$.data.avgRating").value(4.9))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE")).andExpect(jsonPath("$.data.passwordHash").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("团课按场次批量核销，拒绝越权、取消场次和重复核销")
+    void consumeSchedule() throws Exception {
+        send(post(CONSUME, 1), coach2).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("无权核销其他教练的课程"));
+        send(post(CONSUME, 1), member1).andExpect(status().isForbidden());
+        send(post(CONSUME, 9999), admin).andExpect(status().isNotFound());
+        send(delete(SCHEDULES + "/4"), staff).andExpect(status().isOk());
+        send(post(CONSUME, 4), coach1).andExpect(status().isBadRequest());
+        send(post(CONSUME, 1), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.scheduleId").value(1))
+                .andExpect(jsonPath("$.data.checkedInCount").value(2))
+                .andExpect(jsonPath("$.data.schedule.status").value("FINISHED"))
+                .andExpect(jsonPath("$.data.schedule.checkedInCount").value(2));
+        assertThat(number("""
+                SELECT COUNT(*) FROM course_booking WHERE schedule_id = 1 AND status = 'CHECKED_IN'
+                AND checked_in_at IS NOT NULL AND checked_in_at = updated_at
+                """)).isEqualTo(2);
+        send(post(CONSUME, 1), coach1).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("该场次暂无待消课的预约记录"));
+        send(get(COACH_HOME + "/today"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pendingConsumeCount").value(0));
+        send(post(CONSUME, 2), staff).andExpect(status().isOk()).andExpect(jsonPath("$.data.checkedInCount").value(1));
+        assertThat(text("SELECT status FROM course_booking WHERE id = 4")).isEqualTo("WAITLISTED");
+    }
+
+    @Test
+    @DisplayName("空场可完课，已结束场次仅补签遗漏的正式预约")
+    void consumeEmptyAndPartiallyCheckedSchedule() throws Exception {
+        send(post(CONSUME, 4), admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkedInCount").value(0))
+                .andExpect(jsonPath("$.data.schedule.status").value("FINISHED"));
+        send(post(BOOKINGS + "/1/checkin"), coach1).andExpect(status().isOk());
+        jdbc.update("UPDATE course_schedule SET status = 'FINISHED' WHERE id = 1");
+        send(get(COACH_HOME + "/today"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pendingReminders[*].pendingCount", contains(1)));
+        send(post(CONSUME, 1), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkedInCount").value(1))
+                .andExpect(jsonPath("$.data.schedule.checkedInCount").value(2));
+    }
+
+    @Test
+    @DisplayName("私教核销兼容空请求体、空白和原样备注，超长或重复提交不扣次")
+    void optionalTrainingRemark() throws Exception {
+        String complete = TRAINING + "/2/complete";
+        send(post(complete), coach2, Map.of("coachRemark", "长".repeat(1001))).andExpect(status().isBadRequest());
+        send(post(complete), coach2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.coachRemark").value("教练已完成授课消课"));
+        send(post(complete), coach2).andExpect(status().isBadRequest());
+        assertThat(number("SELECT remaining_times FROM member_card WHERE id = 4")).isEqualTo(6);
+        LocalDate day = time.today().plusDays(8);
+        for (String remark : List.of("", "   ", "  保留训练备注  ")) {
+            long id = id(send(post(TRAINING), member2, training(2, day, "11:00", "12:00")));
+            day = day.plusDays(1);
+            send(post(TRAINING + "/{id}/confirm", id), coach2).andExpect(status().isOk());
+            send(post(TRAINING + "/{id}/complete", id), coach2, Map.of("coachRemark", remark)).andExpect(status().isOk());
+            assertThat(text("SELECT coach_remark FROM private_training_booking WHERE id = ?", id))
+                    .isEqualTo(remark.isBlank() ? "教练已完成授课消课" : remark);
+        }
+        assertThat(number("SELECT remaining_times FROM member_card WHERE id = 4")).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("教练仅能读取名下档案，待确认私教取消后不再建立学员关系")
+    void studentAccessFollowsBookings() throws Exception {
+        String members = API + "/members";
+        send(get(members + "/1"), coach1).andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(1));
+        send(get(members + "/2"), coach1).andExpect(status().isForbidden());
+        send(get(STUDENTS + "/2"), coach1).andExpect(status().isForbidden());
+        send(get(STUDENTS + "/2").param("coachId", "1"), admin).andExpect(status().isForbidden());
+        send(get(STUDENTS), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].memberId", contains(1, 3)))
+                .andExpect(jsonPath("$.data[*].remainingPrivateLessons", contains(0, 0)));
+        long pending = id(send(post(TRAINING), member2, training(1, time.today().plusDays(7), "10:00", "11:00")));
+        send(get(members + "/2"), coach1).andExpect(status().isOk());
+        send(get(members + "/2/body-metrics"), coach1).andExpect(status().isForbidden());
+        send(get(STUDENTS), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].memberId", contains(1, 2, 3)))
+                .andExpect(jsonPath("$.data[1].completedLessonsCount").value(0));
+        send(get(STUDENTS + "/2"), coach1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cards", hasSize(3)))
+                .andExpect(jsonPath("$.data.privateLessons[*].id", contains((int) pending)))
+                .andExpect(jsonPath("$.data.groupBookings", hasSize(0)));
+        send(post(TRAINING + "/{id}/cancel", pending), member2).andExpect(status().isOk());
+        send(get(STUDENTS + "/2"), coach1).andExpect(status().isForbidden());
+        send(get(members + "/2"), coach1).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("工作台汇总有效私教课包，学员详情按教练隔离并倒序返回预约、签到和授课")
+    void studentCardsAndHistory() throws Exception {
+        send(get(STUDENTS), coach2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].memberId", contains(1, 2)))
+                .andExpect(jsonPath("$.data[1].memberNo").value("M20260002"))
+                .andExpect(jsonPath("$.data[1].realName").value("王芳"))
+                .andExpect(jsonPath("$.data[1].phone").value("13800138006"))
+                .andExpect(jsonPath("$.data[1].gender").value("FEMALE"))
+                .andExpect(jsonPath("$.data[1].levelName").value("金卡会员"))
+                .andExpect(jsonPath("$.data[1].primaryCardNo").value("MC20260004"))
+                .andExpect(jsonPath("$.data[1].primaryPlanName").value("私教八课包"))
+                .andExpect(jsonPath("$.data[1].remainingPrivateLessons").value(7))
+                .andExpect(jsonPath("$.data[1].completedLessonsCount").value(2));
+        send(get(STUDENTS + "/2"), coach2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.member.id").value(2))
+                .andExpect(jsonPath("$.data.cards[*].cardNo", contains("MC20260006", "MC20260004", "MC20260002")))
+                .andExpect(jsonPath("$.data.cards[1].planName").value("私教八课包"))
+                .andExpect(jsonPath("$.data.cards[1].cardType").value("PRIVATE_PACKAGE"))
+                .andExpect(jsonPath("$.data.cards[1].endDate").isNotEmpty())
+                .andExpect(jsonPath("$.data.cards[1].totalTimes").value(8))
+                .andExpect(jsonPath("$.data.cards[1].remainingTimes").value(7))
+                .andExpect(jsonPath("$.data.cards[1].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.cards[2].balance").value(80.5))
+                .andExpect(jsonPath("$.data.privateLessons[*].id", contains(2, 1)))
+                .andExpect(jsonPath("$.data.privateLessons[*].status", contains("CONFIRMED", "COMPLETED")))
+                .andExpect(jsonPath("$.data.groupBookings[*].id", contains(5, 3)))
+                .andExpect(jsonPath("$.data.groupBookings[*].status", contains("CHECKED_IN", "BOOKED")));
+        jdbc.update("""
+                INSERT INTO member_card (card_no, member_id, plan_id, card_type, start_date, end_date,
+                                         total_times, remaining_times, balance, status, created_at, updated_at)
+                SELECT 'EXTRA', member_id, plan_id, card_type, start_date, end_date, total_times, 3, balance,
+                       status, created_at, updated_at FROM member_card WHERE id = 4
+                """);
+        send(get(STUDENTS), coach2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].remainingPrivateLessons").value(10))
+                .andExpect(jsonPath("$.data[1].completedLessonsCount").value(2));
+        jdbc.update("UPDATE member_card SET status = 'FROZEN' WHERE card_no = 'EXTRA'");
+        jdbc.update("UPDATE member_card SET end_date = ? WHERE id = 4", time.today().minusDays(1).toString());
+        send(get(STUDENTS), coach2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].remainingPrivateLessons").value(0));
     }
 
     @Test

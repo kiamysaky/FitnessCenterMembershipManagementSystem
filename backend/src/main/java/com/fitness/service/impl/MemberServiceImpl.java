@@ -92,7 +92,11 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public MemberVO get(long memberId, LoginUser operator) {
-        access.requireVisible(memberId, operator);
+        if (operator.getRole() == Role.COACH) {
+            access.requireStudent(memberId, access.requireCoachId(operator));
+        } else {
+            access.requireVisible(memberId, operator);
+        }
         MemberProfile profile = requireMember(memberId);
         return toView(profile, users.selectById(profile.getUserId()));
     }

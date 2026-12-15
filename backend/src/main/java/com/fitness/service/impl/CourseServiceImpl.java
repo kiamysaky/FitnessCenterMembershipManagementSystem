@@ -22,6 +22,7 @@ import com.fitness.service.AuditLogService;
 import com.fitness.service.CourseService;
 import com.fitness.vo.CourseScheduleVO;
 import com.fitness.vo.CourseVO;
+import com.fitness.vo.ScheduleConsumeVO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -150,6 +151,33 @@ public class CourseServiceImpl implements CourseService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteSchedule(long id, LoginUser operator) {
         cancelSchedule(requireSchedule(id), operator);
+    }
+
+    /** 同一事务内只更新待签到记录，以受影响行数区分本次核销和累计出勤。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ScheduleConsumeVO consumeCheckin(long id, LoginUser operator) {
+        CourseSchedule schedule = requireSchedule(id);
+        if (schedule.getStatus() == ScheduleStatus.CANCELLED) {
+            throw new BusinessException("已取消的排课不能核销");
+        }
+        if (operator.getRole() == Role.COACH && !schedule.getCoachId().equals(operator.getCoachId())) {
+            throw BusinessException.forbidden("无权核销其他教练的课程");
+        }
+        String now = time.now();
+        int count = bookings.update(null, Wrappers.<CourseBooking>lambdaUpdate()
+                .eq(CourseBooking::getScheduleId, id).eq(CourseBooking::getStatus, BookingStatus.BOOKED)
+                .set(CourseBooking::getStatus, BookingStatus.CHECKED_IN)
+                .set(CourseBooking::getCheckedInAt, now).set(CourseBooking::getUpdatedAt, now));
+        if (count == 0 && schedule.getStatus() == ScheduleStatus.FINISHED) {
+            throw new BusinessException("该场次暂无待消课的预约记录");
+        }
+        if (schedule.getStatus() == ScheduleStatus.SCHEDULED) {
+            schedule.setStatus(ScheduleStatus.FINISHED);
+            schedule.setUpdatedAt(now);
+            schedules.updateById(schedule);
+        }
+        return new ScheduleConsumeVO(id, count, toScheduleView(schedule));
     }
 
     private void applyCourse(Course course, CourseRequest request) {
