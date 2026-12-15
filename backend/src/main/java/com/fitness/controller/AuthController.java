@@ -6,6 +6,7 @@ import com.fitness.config.security.PublicEndpoint;
 import com.fitness.dto.ChangePasswordRequest;
 import com.fitness.dto.LoginRequest;
 import com.fitness.dto.RegisterRequest;
+import com.fitness.dto.SmsLoginRequest;
 import com.fitness.dto.UpdateProfileRequest;
 import com.fitness.service.AuthService;
 import com.fitness.vo.LoginVO;
@@ -35,6 +36,21 @@ public class AuthController {
     @PublicEndpoint
     public Result<LoginVO> login(@Valid @RequestBody LoginRequest request) {
         return Result.ok(service.login(request));
+    }
+
+    /** 会员使用手机号与占位验证码进行演示登录。 */
+    @PostMapping("/sms-login")
+    @PublicEndpoint
+    public Result<LoginVO> smsLogin(@Valid @RequestBody SmsLoginRequest request) {
+        return Result.ok(service.smsLogin(request));
+    }
+
+    /** 记录当前用户退出登录，客户端负责清除令牌。 */
+    @PostMapping("/logout")
+    @SecurityRequirement(name = "bearerAuth")
+    public Result<Void> logout(@RequestAttribute(LoginUser.ATTRIBUTE) LoginUser operator) {
+        service.logout(operator);
+        return Result.ok(null);
     }
 
     /** 自助注册普通会员。 */

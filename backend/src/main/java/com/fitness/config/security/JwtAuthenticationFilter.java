@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER = "Bearer ";
+    private static final Set<String> PUBLIC_POST_PATHS = Set.of(
+            "/api/v1/auth/login", "/api/v1/auth/sms-login", "/api/v1/auth/register");
     private final AuthService authService;
     private final ObjectMapper mapper;
 
@@ -31,8 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         return !path.startsWith("/api/v1/")
-                || ("POST".equals(request.getMethod())
-                && (path.equals("/api/v1/auth/login") || path.equals("/api/v1/auth/register")));
+                || ("POST".equals(request.getMethod()) && PUBLIC_POST_PATHS.contains(path));
     }
 
     @Override
