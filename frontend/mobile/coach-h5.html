@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142543">
+  <title>健身中心 · 教练工作台</title>
+  <script async src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/axios@1.22.0/dist/axios.min.js"></script>
+  <style>
+    /* CDN 加载前及离线时保持相同的手机布局。 */
+    :root { --ink:#142543; --sub:#5d6c83; --line:#e0e6ef; --paper:#f3f6fb; --accent:#ffab35; --warm:#924408 }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+    body,h1,h2,h3,p,form { margin:0 }
+    body { font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink);
+      background:radial-gradient(ellipse at 50% 10%,#f7f9fd,#e1e8f1); overflow-wrap:anywhere }
+    h1 { font-size:25px; font-weight:800 }
+    h2 { font-size:18px; font-weight:750 }
+    h3 { font-size:16px; font-weight:700 }
+    small,.muted { font-size:13px; color:var(--sub) }
+    strong,b { font-weight:700 }
+    button,input,select,textarea { color:inherit; font:inherit; min-width:0; padding:0; margin:0 }
+    button,summary { cursor:pointer }
+    button { border:0; background:none; font-weight:650; transition:transform .15s,background .15s }
+    button:disabled { opacity:.58; cursor:wait }
+    button:not(:disabled):active { transform:scale(.97) }
+    :focus-visible { outline:3px solid #347ecf; outline-offset:2px }
+    input,select,textarea { display:block; width:100%; padding:11px 12px; border-radius:12px; background:#f8fafd;
+      border:1px solid #d9e1ec; min-height:46px; font-size:16px; font-weight:400; appearance:auto }
+    select { font-size:14px }
+    input:focus,textarea:focus,select:focus { background:white; outline:3px solid #40659e20; border-color:#6584b1 }
+    input::placeholder,textarea::placeholder { font-size:14px; color:#78869b }
+    textarea { resize:vertical }
+    label { display:grid; gap:7px; font-size:14px; font-weight:600; min-width:0 }
+    svg { display:block; flex:none }
+    .icon { width:20px; height:20px; flex:none }
+    .stack,form { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
+    .pair,.stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .row,.between,.primary,.soft,.danger,.round,.brand,.actions,.tag,.avatar { display:flex; align-items:center; gap:8px }
+    .between { justify-content:space-between }
+    .row>*,.between>* { min-width:0 }
+    .primary,.soft,.danger,.round,.avatar { justify-content:center }
+    .actions { flex-wrap:wrap }
+    .actions button { flex:1 0 auto }
+    .primary,.soft,.danger { padding:10px 13px; border-radius:12px; min-height:43px }
+    .primary { background:var(--accent); color:#17243b; font-weight:750 }
+    .primary:hover { background:#ffb950 }
+    .soft,.round { background:#eaf0f9; color:#264974 }
+    .soft:hover,.round:hover { background:#dbe7f7 }
+    .danger { background:#fff0eb; color:#a93320 }
+    .round,.avatar { width:40px; height:40px; border-radius:50%; flex:none }
+    .avatar { background:#e1ebfc; color:#285389; font-size:17px; font-weight:750 }
+    .tag { display:inline-flex; width:fit-content; flex:none; padding:3px 9px; font-size:12px; border-radius:8px;
+      color:#335680; background:#e9f1ff; font-weight:650 }
+    .gold { color:var(--warm); background:#fff1d9 }
+    .gray { color:#586578; background:#edf1f6 }
+    .good { color:#096355; background:#d8f6ed }
+    .copy { white-space:pre-wrap; line-height:1.8 }
+    .text-left { text-align:left }
+    .mx-auto { margin-inline:auto }
+    .max-w-md { max-width:28rem }
+    .w-full { width:100% }
+    .grow { flex-grow:1 }
+    #phone { min-height:100vh; min-height:100dvh; background:var(--paper); box-shadow:0 12px 55px #1a365419 }
+    #phone.login { background:white }
+    .hero,.welcome { position:relative; isolation:isolate; overflow:hidden; color:white;
+      background:linear-gradient(115deg,#101f39 12%,#203963 80%,#264675) }
+    .hero { padding:calc(25px + env(safe-area-inset-top)) 24px 58px }
+    .brand { font-size:17px; font-weight:750; letter-spacing:1px }
+    .hero h1 { font-size:clamp(27px,8vw,35px); letter-spacing:1px; margin:35px 0 4px; line-height:1.3 }
+    .hero p { color:#d2ddf1; letter-spacing:1px; font-size:13px }
+    .athlete { position:absolute; z-index:-1; right:-4%; height:100%; bottom:0; width:60%; pointer-events:none }
+    .login-body { position:relative; background:white; border-radius:26px 26px 0 0; margin-top:-24px;
+      padding:24px 24px calc(14px + env(safe-area-inset-bottom)) }
+    .heading { display:flex; align-items:center; gap:9px }
+    .heading:before { content:""; width:5px; height:17px; transform:skew(-14deg); border-radius:2px; background:var(--accent) }
+    .login-body h2 { margin-bottom:19px; font-size:21px }
+    .field { display:flex; align-items:center; position:relative; color:#627590 }
+    .field>.icon { position:absolute; left:15px }
+    .field input { padding-inline:45px; min-height:50px; color:var(--ink) }
+    .field button { position:absolute; right:2px; width:44px; height:44px; display:grid; place-items:center }
+    #login .primary { min-height:51px; font-size:16px; margin-top:6px; box-shadow:0 5px 13px #ee921d30 }
+    .divider { display:flex; gap:12px; align-items:center; margin:26px 0 14px; color:var(--sub); font-size:13px }
+    .divider:before,.divider:after { content:""; background:var(--line); height:1px; flex:1 }
+    .demo { border:1px solid var(--line); background:#f7f9fd; border-radius:15px; padding:13px 10px; text-align:left; justify-content:center }
+    .demo small { display:block; font-size:11px; font-weight:500; margin-top:3px }
+    .demo b { font-size:11px; color:var(--sub); margin-left:5px; font-weight:500 }
+    .demo:hover,.demo[aria-pressed=true] { background:#fff8ee; border-color:#f2ad50 }
+    details { border-top:1px solid var(--line); margin-top:22px }
+    summary { padding:15px 0; color:var(--sub); list-style:none; font-size:13px }
+    summary::-webkit-details-marker { display:none }
+    details[open] summary>.icon { transform:rotate(90deg) }
+    .error { color:#a6311e; background:#fff2ed; border-radius:10px; padding:10px 12px }
+    .error:empty { display:none }
+    header { padding:calc(17px + env(safe-area-inset-top)) 19px 14px }
+    header .round { background:white; border:1px solid var(--line) }
+    main { padding:0 16px calc(100px + env(safe-area-inset-bottom)) }
+    nav { position:fixed; width:min(100%,28rem); z-index:3; bottom:0; left:50%; transform:translateX(-50%); background:#fffffffa;
+      border-top:1px solid var(--line); display:flex; padding:8px 4px calc(8px + env(safe-area-inset-bottom)) }
+    nav button { flex:1; display:grid; justify-items:center; color:var(--sub); gap:3px; font-size:12px }
+    nav span { padding:6px 17px; border-radius:18px }
+    nav [aria-current=page] { color:var(--ink) }
+    nav [aria-current=page] span { background:var(--accent) }
+    .panel,.welcome,.empty { background-color:white; border-radius:18px; padding:16px }
+    .panel,.empty { border:1px solid var(--line); box-shadow:0 3px 7px #21344a04 }
+    .panel.stack,.compact { gap:10px }
+    .welcome { padding:19px }
+    .welcome h2 { font-size:22px }
+    .welcome small { color:#d3e0f7 }
+    .welcome .athlete { width:40%; height:125px; bottom:auto; top:-5px }
+    .welcome .intro { padding-right:32%; min-height:75px }
+    .stats { grid-template-columns:repeat(4,minmax(0,1fr)); text-align:center; gap:0 }
+    .stats b { display:block; font-size:22px; font-variant-numeric:tabular-nums }
+    .stats small { font-size:12px }
+    .stats>div+div { border-left:1px solid var(--line) }
+    .welcome .stats { background:#101f39ed; border-radius:12px; padding:10px 0; margin:6px -6px -6px }
+    .welcome .stats>div+div { border-color:#ffffff24 }
+    .welcome .stats>div:last-child b { color:var(--accent) }
+    .segment { display:flex; background:#e4eaf3; padding:4px; border-radius:14px; gap:3px }
+    .segment button { flex:1; border-radius:11px; min-height:41px; color:#4c607b }
+    .segment [aria-pressed=true] { color:var(--ink); background:white; box-shadow:0 2px 5px #14254312 }
+    .entry+.entry { border-top:1px solid var(--line); padding-top:12px }
+    .entry { text-align:left; width:100% }
+    .time { font-weight:750; font-variant-numeric:tabular-nums; color:#284e83 }
+    .empty { padding:25px 12px; color:var(--sub); text-align:center }
+    .loading:before { display:inline-block; vertical-align:-2px; margin-right:8px; content:""; height:15px; width:15px;
+      border:2px solid #e5ebf4; border-top-color:#315582; border-radius:50%; animation:spin .8s linear infinite }
+    @keyframes spin { to { transform:rotate(360deg) } }
+    dialog { border:0; border-radius:24px 24px 0 0; padding:0; background:var(--paper); color:var(--ink);
+      width:min(100%,28rem); max-width:100%; margin:auto auto 0; max-height:90vh; max-height:90dvh; overscroll-behavior:contain }
+    dialog::backdrop { background:#0b162a83 }
+    body:has(dialog[open]) { overflow:hidden }
+    dialog .bar { padding:15px 17px; background:var(--paper); position:sticky; top:0; z-index:1 }
+    #sheet { padding:0 16px calc(22px + env(safe-area-inset-bottom)) }
+    #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(90px + env(safe-area-inset-bottom)); z-index:8;
+      border-radius:13px; max-width:90%; width:max-content; background:#0d1c35f5; color:white; padding:12px 17px; pointer-events:none }
+    #toast:empty { display:none }
+    @media(min-width:520px) {
+      #phone.login { margin:clamp(12px,4vh,50px) auto; min-height:0; border-radius:28px; overflow:hidden }
+    }
+
+    @media(max-width:374px) {
+      main,.login-body,#sheet { padding-inline:12px }
+      .demo { padding:11px 4px; gap:5px }
+      .demo svg { width:32px }
+      .hero { padding-left:15px }
+      .panel { padding:13px }
+      .segment button { font-size:13px }
+    }
+  </style>
+</head>
+<body>
+  <div id="phone" class="max-w-md mx-auto"></div>
+  <dialog id="modal" aria-labelledby="sheetTitle">
+    <div class="bar between"><h2 id="sheetTitle"></h2><button class="round" data-do="close" aria-label="关闭"></button></div>
+    <div id="sheet" class="stack"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <template id="runner">
+    <svg class="athlete" viewBox="0 0 260 228" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="sun" x2=".6" y2="1"><stop stop-color="#ffc55d"/><stop offset="1" stop-color="#fa6a1e"/></linearGradient>
+        <linearGradient id="vest" x2=".4" y2="1"><stop stop-color="#ffdf86"/><stop offset=".5" stop-color="#ffa526"/><stop offset="1" stop-color="#f66517"/></linearGradient>
+      </defs>
+      <path fill="#385789" d="M61 228 199 0h14L75 228zm35 0L234 0h4L100 228z"/>
+      <circle cx="163" cy="124" r="87" fill="url(#sun)"/>
+      <path fill="#ffda82" d="m144 65 116-13v7zm39 12 77-7v4zM12 159l132-15-31 9z"/>
+      <path fill="#142543" d="m175 110 85-9v16zm-45 55 130-14v7zM38 195l222-23v55H69z"/>
+      <!-- 矢量短跑运动员，随画布等比缩放 -->
+      <path fill="#b85532" d="m170 73 36 8 37 24q8 6 0 15l-26 37-8-5 12-39-40-5-21-14z"/>
+      <path fill="#f79c60" d="m183 78 23 3 37 24q7 6 1 13l-21 28 11-34-32-14z"/>
+      <path fill="#0d1930" d="m149 144 47 20-14 33 64 31H112l-36-24-55 24H0l43-47q16-16 42-14l39 1z"/>
+      <path fill="#304c76" d="m73 169 60 6 16 21-69-19-39 13q11-17 32-21m91 16 16-1 40 44h-20z"/>
+      <path fill="#ed894e" d="m113 39 33 1 3 23 18 13-29 28-6-21-11 1-5-12-7-2 4-14z"/>
+      <path fill="#a84c32" d="m121 84 14-13 3-12 10-1 3 8-8 9-8 16-3-9z"/>
+      <path fill="#101c34" d="M111 50q-9-3-11-16l11 3-4-10 13 4q22-17 36 5 7 12-6 29l-7-7q0-7-6-5l-5 9-5-14-14 7z"/>
+      <path fill="#365079" d="m109 36 14 1 12-9 16 9-13-2-15 8z"/>
+      <path fill="#fff0ce" d="m111 48 40-11-1 5-38 10z"/>
+      <path fill="#211e32" d="m113 58 8-3-3 4-5 1zm4 16 6-2-5 4z"/>
+      <path fill="url(#vest)" d="m150 64 22 6q19-2 37 33l-11 7-9 26 11 33-38 9-43-9 21-30-8-36 3-17z"/>
+      <path fill="#172642" d="M181 77q10 23-3 35l-23 18 26-5-19 19 26-6 8 26-51 8 52-3 5-7-11-24 9-24 13-9q-15-24-32-28"/>
+      <path fill="#f2975a" d="M164 82q-16-6-26 16l-23 33-35-17-7-12-15-3-7 7 8 12 15 5q33 39 50 36l45-41q16-30-5-36"/>
+      <path fill="#b84f2d" d="m77 124 41 21 21-25 16-6q17-8 16-25 10 18-4 33l-42 39q-19 0-48-37"/>
+      <path fill="#ffd49b" d="m142 95 10-12q15-8 20 11l-14-5-19 21-23 24 17-25zm-67 20 27 11-19-4z"/>
+      <path fill="#182d50" d="m72 124 7-13 10 5-8 15z"/>
+      <path stroke="#fff0d4" stroke-width="2" d="m83 115-7 12m72-49q28-14 32 14"/>
+      <path fill="#ffbc44" d="m3 181 90-11-14 7zM191 190l69-10v5z"/>
+    </svg>
+  </template>
+  <script>
+    'use strict';
+    const $ = selector => document.querySelector(selector);
+    const phone = $('#phone'), modal = $('#modal'), sheet = $('#sheet'), toastBox = $('#toast');
+    const DEFAULT_BASE = 'http://localhost:8080/api/v1';
+    const BASE_KEY = 'fitness_coach_h5_api_base', TOKEN_KEY = 'fitness_coach_h5_token';
+    const paths = {
+      today:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M8 3v4m8-4v4M3 10h18M8 15h2m4 0h2',
+      students:'M15 21v-2a6 5 0 0 0-12 0v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8m7 1a4 4 0 0 1 0 7m1 4q4 1 4 6',
+      user:'M12 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21a8 7 0 0 1 16 0',
+      lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+      eye:'M2 12Q12-3 22 12 12 27 2 12M12 9a3 3 0 1 0 .01 0',
+      hide:'M3 3l18 18M9 5q8-2 13 7l-3 4M6 7l-4 5q5 9 14 6',
+      reset:'M20 5v6h-6m6 0a8 8 0 1 0-2 7',
+      next:'m9 6 6 6-6 6', arrow:'M3 12h17m-7-7 7 7-7 7', close:'m6 6 12 12M6 18 18 6',
+      tune:'M3 7h4m4 0h10M3 17h10m4 0h4M9 5a2 2 0 1 0 .01 0M15 15a2 2 0 1 0 .01 0',
+      search:'M10 3a7 7 0 1 0 .01 0m5 12 6 6'
+    };
+    function icon(name) {
+      return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+    }
+    $('.bar button').innerHTML = icon('close');
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+    }
+    const e = escapeHtml;
+    const show = (value, unit = '') => value == null || value === '' ? '—' : e(value) + unit;
+    const money = value => value == null ? '—' : '¥' + e(Number(value).toFixed(2));
+    const stamp = value => e(value?.slice(0,16).replace('T',' '));
+    const slot = item => `${show(item.startTime?.slice(0,5))}–${show(item.endTime?.slice(0,5))}`;
+    function dateAt(offset = 0) {
+      const day = new Date();
+      day.setDate(day.getDate() + offset);
+      return [day.getFullYear(), day.getMonth()+1, day.getDate()].map(n => String(n).padStart(2,'0')).join('-');
+    }
+    const labels = {
+      SCHEDULED:'已排课', ONGOING:'进行中', FINISHED:'已结束', CANCELLED:'已取消',
+      PENDING:'待确认', CONFIRMED:'已确认', COMPLETED:'已完成', BOOKED:'已预约',
+      WAITLISTED:'候补中', CHECKED_IN:'已签到', NO_SHOW:'缺席', ACTIVE:'正常', FROZEN:'冻结',
+      LOST:'挂失', EXPIRED:'已过期', DEPLETED:'已用完', AVAILABLE:'空闲', IN_USE:'使用中', MAINTENANCE:'维护中'
+    };
+    function badge(status) {
+      const tone = ['CHECKED_IN','COMPLETED','AVAILABLE','ACTIVE'].includes(status) ? 'good'
+        : ['PENDING','IN_USE','ONGOING'].includes(status) ? 'gold'
+        : ['CONFIRMED','BOOKED','SCHEDULED'].includes(status) ? '' : 'gray';
+      return `<span class="tag ${tone}">${e(labels[status] ?? status)}</span>`;
+    }
+    function button(action, value, title, style = 'soft') {
+      return `<button type="button" class="${style}" data-do="${action}" data-value="${e(value)}">${title}</button>`;
+    }
+    function segments(action, names, active) {
+      return `<div class="segment">${names.map((name,i) =>
+        `<button data-do="${action}" data-value="${i}" aria-pressed="${active === i}">${name}</button>`).join('')}</div>`;
+    }
+    function options(items, active) {
+      return items.map(([value,text]) => `<option value="${e(value)}" ${String(active) === String(value) ? 'selected' : ''}>${e(text)}</option>`).join('');
+    }
+    function statusPicker(id, values, current, placeholder = '全部状态') {
+      return `<select id="${id}" aria-label="状态筛选">${options([['',placeholder],...values.map(v => [v,labels[v]])],current)}</select>`;
+    }
+    function stats(items) {
+      return `<div class="stats">${items.map(([title,value]) => `<div><b>${show(value)}</b><small>${title}</small></div>`).join('')}</div>`;
+    }
+    const empty = text => `<div class="empty">${e(text)}</div>`;
+    const loading = '<div class="empty loading" role="status">正在加载…</div>';
+    const list = (rows, render, hint) => rows.length ? rows.map(render).join('') : empty(hint);
+    function pagination(page, action) {
+      const pages = Math.ceil(page.total / page.pageSize);
+      if (pages < 2) return '';
+      return `<div class="between"><span>${page.pageNum > 1 ? button(action,page.pageNum-1,'上一页') : ''}</span>
+        <small>${e(page.pageNum)} / ${e(pages)}</small><span>${page.pageNum < pages ? button(action,page.pageNum+1,'下一页') : ''}</span></div>`;
+    }
+
+    let toastTimer;
+    function toast(message) {
+      clearTimeout(toastTimer);
+      (modal.open ? modal : document.body).append(toastBox);
+      toastBox.innerHTML = e(message);
+      toastTimer = setTimeout(() => toastBox.replaceChildren(), 3300);
+    }
+    function openSheet(title, content) {
+      $('#sheetTitle').innerHTML = e(title);
+      sheet.innerHTML = content;
+      modal.showModal();
+      modal.scrollTop = 0;
+    }
+    function closeSheet() {
+      modal.close();
+      sheet.replaceChildren();
+    }
+
+    // 隐私模式下仍由内存中的 base、token 维持当前页面的会话。
+    function read(key) {
+      try { return localStorage.getItem(key)?.trim() || ''; } catch { return ''; }
+    }
+    function save(key, value) {
+      try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch {}
+    }
+    function normalizeBase(value) {
+      let url;
+      try { url = new URL(value.trim() || DEFAULT_BASE); } catch {}
+      if (!url || !['http:','https:'].includes(url.protocol) || url.username || url.password || /[?#]/.test(url.href)) {
+        throw new Error('请输入有效的 HTTP 或 HTTPS 接口地址，不含账号、查询参数或锚点');
+      }
+      return url.href.replace(/\/+$/, '');
+    }
+    let base = DEFAULT_BASE, token = read(TOKEN_KEY), user, session = 0, busy = false;
+    try { base = normalizeBase(read(BASE_KEY)); } catch { token = ''; save(TOKEN_KEY, ''); }
+    let tab, scheduleMode, range, groupStatus, trainingStatus, trainingPage, expanded, rosterPage;
+    let students, announcements, detail, profileMode, storeId, zones, zone, equipmentStatus;
+    function signOut(message) {
+      session++;
+      token = '';
+      save(TOKEN_KEY, '');
+      user = detail = null;
+      students = announcements = [];
+      closeSheet();
+      renderLogin(message);
+    }
+    function enter(account, accessToken) {
+      if (account?.role !== 'COACH') {
+        signOut('当前账号非教练角色，请使用管理后台或会员端 H5');
+        return;
+      }
+      if (!accessToken?.trim()) throw new Error('登录凭证为空，请重新登录');
+      session++;
+      user = account;
+      token = accessToken.trim();
+      save(TOKEN_KEY, token);
+      scheduleMode = profileMode = 0;
+      groupStatus = trainingStatus = storeId = zone = equipmentStatus = '';
+      range = 'week';
+      expanded = null;
+      trainingPage = rosterPage = 1;
+      students = announcements = zones = [];
+      navigate(0);
+    }
+
+    // 不自动重试写请求。即使多个并发读取都返回 401，也只结束发起请求的会话一次。
+    async function request(method, path, data, query = {}) {
+      const generation = session;
+      const headers = token ? {Authorization:`Bearer ${token}`} : {};
+      const params = Object.fromEntries(Object.entries(query).filter(([,v]) => v != null && v !== ''));
+      const url = base + path;
+      let status, result;
+      try {
+        if (window.axios) {
+          const response = await window.axios({method, url, params, data, headers, timeout:12000, validateStatus:() => true});
+          status = response.status;
+          result = response.data;
+        } else {
+          const target = new URL(url);
+          target.search = new URLSearchParams(params);
+          if (data !== undefined) headers['Content-Type'] = 'application/json';
+          const response = await fetch(target, {method, headers, credentials:'omit', body:JSON.stringify(data), signal:AbortSignal.timeout(12000)});
+          status = response.status;
+          result = await response.json().catch(() => null);
+        }
+      } catch {
+        throw new Error('连接失败，请检查后端服务和接口地址');
+      }
+      if (generation !== session) throw new Error('会话已切换');
+      if (token && (status === 401 || result?.code === 401)) {
+        const message = '登录已失效，请重新登录';
+        signOut(message);
+        throw new Error(message);
+      }
+      if (status >= 200 && status < 300 && result?.code === 200) return result.data;
+      throw new Error(result?.message || `请求失败（${status}），请稍后重试`);
+    }
+    const get = (path, query) => request('GET', path, undefined, query);
+    const post = (path, data) => request('POST', path, data);
+    const put = (path, data) => request('PUT', path, data);
+
+    // 只更新仍挂载且未被新查询替换的区域，支持独立重试。
+    async function load(selector, query, render) {
+      const target = $(selector);
+      target.innerHTML = loading;
+      const marker = target.firstElementChild;
+      try {
+        const data = await query();
+        if (marker.isConnected) render(data, target);
+      } catch (error) {
+        if (!marker.isConnected) return;
+        target.innerHTML = `<div class="stack empty">${e(error.message)}<button class="soft">重新加载</button></div>`;
+        target.querySelector('button').onclick = () => load(selector, query, render);
+      }
+    }
+    async function submitOnce(control, work) {
+      if (busy) return;
+      busy = true;
+      const generation = session;
+      const original = control.innerHTML;
+      control.disabled = true;
+      control.textContent = '处理中…';
+      try {
+        await work();
+      } catch (error) {
+        if (generation !== session) return;
+        if ($('#loginError')) $('#loginError').innerHTML = e(error.message);
+        else toast(error.message);
+      } finally {
+        busy = false;
+        control.disabled = false;
+        control.innerHTML = original;
+      }
+    }
+    modal.oncancel = event => { if (busy) event.preventDefault(); };
+    modal.onclose = () => { if (!modal.open) sheet.replaceChildren(); };
+
+    const demos = [['陈浩','coach1','13800138003'],['苏婉','coach2','13800138004']];
+    function portrait(second) {
+      return `<svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="20" fill="${second ? '#d9e6ff' : '#ffe4b9'}"/>
+        ${second ? '<path fill="#24314c" d="M9 28Q7 6 20 6t11 22z"/><circle fill="#24314c" cx="25" cy="7" r="5"/>' : ''}
+        <path fill="${second ? '#526baf' : '#233652'}" d="M5 33q15-17 30 0a20 20 0 0 1-30 0"/>
+        <path fill="#f6ad73" d="M16 20h8v7q-4 7-8 0z"/>
+        <ellipse cx="20" cy="17" rx="8" ry="9" fill="#ffca95"/>
+        <path fill="#1b2943" d="${second ? 'M11 18Q9 6 20 7T29 19L21 11Q19 16 11 18' : 'M12 19 9 8l6 1q14-8 14 6l-2 4-2-6-10 2z'}"/>
+        <path stroke="#592f29" stroke-linecap="round" d="M17 18v1m6-1v1m-5 3q2 2 4 0" fill="none"/></svg>`;
+    }
+    function renderLogin(message = '') {
+      phone.className = 'max-w-md mx-auto login';
+      phone.innerHTML = `<div class="hero">
+        <div class="brand"><svg width="34" height="27" viewBox="0 0 34 27" aria-hidden="true">
+          <path fill="#ffab35" d="M9 2h25l-4 6H5zM4 11h22l-4 6H0z"/><path fill="white" d="M4 20h10l-4 6H0z"/>
+        </svg>健身中心</div>
+        <h1>教练工作台</h1><p>排课 · 消课 · 学员管理</p>${$('#runner').innerHTML}</div>
+        <section class="login-body">
+          <h2 class="heading">账号登录</h2>
+          <form id="login">
+            <label>账号 / 手机号<span class="field">${icon('user')}<input name="account" required maxlength="50" autocomplete="username" placeholder="请输入教练账号或手机号"></span></label>
+            <label>密码<span class="field">${icon('lock')}<input name="password" type="password" required maxlength="72" autocomplete="current-password" placeholder="请输入密码">
+              <button type="button" data-do="eye" aria-label="显示密码">${icon('eye')}</button></span></label>
+            <div id="loginError" class="error" role="alert">${e(message)}</div>
+            <button class="primary">登录工作台 ${icon('arrow')}</button>
+          </form>
+          <div class="divider">演示账号 · 点击填充</div>
+          <div class="pair">${demos.map(([name,account,mobile],i) => button('demo',i,
+            `${portrait(i)}<span>${name}<b>${account}</b><small>${mobile}</small></span>`,'demo row')).join('')}</div>
+          <details><summary class="between"><span class="row">${icon('tune')}后端接口地址</span>${icon('next')}</summary>
+            <form id="config"><input id="apiBase" aria-label="后端接口地址" type="url" value="${e(base)}" placeholder="${DEFAULT_BASE}">
+              <div class="pair">${button('default','','恢复默认')}<button class="primary">保存地址</button></div></form>
+          </details>
+        </section>`;
+      window.scrollTo(0,0);
+    }
+    function saveBase() {
+      base = normalizeBase($('#apiBase').value);
+      $('#apiBase').value = base;
+      save(BASE_KEY,base);
+    }
+    async function login({account,password}) {
+      $('#loginError').replaceChildren();
+      if (!account.trim() || !password.trim()) throw new Error('请输入账号和密码');
+      saveBase();
+      const result = await post('/auth/login',{account:account.trim(),password});
+      enter(result.user,result.token);
+    }
+    async function restore() {
+      if (!token) return renderLogin();
+      phone.innerHTML = loading;
+      const generation = session;
+      try {
+        enter(await get('/auth/me'), token);
+      } catch (error) {
+        if (generation !== session) return;
+        phone.innerHTML = `<div class="empty stack">${e(error.message)}${button('retry','','重试恢复会话')}${button('reset','','返回登录')}</div>`;
+      }
+    }
+
+    const tabs = ['工作台','排课','学员','我的'];
+    const tabIcons = ['today','calendar','students','user'];
+    function navigate(index) {
+      tab = index;
+      phone.className = 'max-w-md mx-auto';
+      phone.innerHTML = `<header class="between"><h1>${tabs[tab]}</h1>
+        <button class="round" data-do="refresh" aria-label="刷新">${icon('reset')}</button></header>
+        <main class="stack"></main><nav aria-label="主导航">${tabs.map((name,i) =>
+          `<button data-do="tab" data-value="${i}" ${tab === i ? 'aria-current="page"' : ''}><span>${icon(tabIcons[i])}</span>${name}</button>`).join('')}</nav>`;
+      window.scrollTo(0,0);
+      [todayPage,schedulesPage,studentsPage,profilePage][tab]();
+    }
+    const workbench = '/coach-workbench';
+    const studentPath = workbench + '/students';
+    const privatePath = '/private-trainings';
+    const nameOf = id => e(students.find(s => s.memberId === id)?.realName || `会员 #${id}`);
+    // 姓名映射不可用时保留课程操作，用会员 ID 区分学员。
+    async function withNames(query) {
+      return Promise.all([query, students.length ? students : get(studentPath).catch(() => [])]);
+    }
+    function groupAction(id) {
+      return button('consume',id,'一键消课签到','primary');
+    }
+    function privateAction(id,status) {
+      if (status === 'PENDING') return button('confirm',id,'确认预约','primary');
+      if (status === 'CONFIRMED') return button('complete',id,'一键消课','primary');
+      return '';
+    }
+    function reminder(item) {
+      const group = item.type === 'GROUP';
+      return `<article class="panel stack">
+        <div class="between"><div class="row"><span class="tag ${group ? '' : 'gold'}">${group ? '团课' : '私教'}</span><h3>${e(item.title)}</h3></div>${badge(item.status)}</div>
+        <div class="row muted">${icon('calendar')}${e(item.date)} · ${slot(item)} ${e(item.roomName)}</div>
+        <div class="between"><span>待核销 <b>${e(item.pendingCount)}</b> 人</span>
+          ${group ? groupAction(item.targetId) : privateAction(item.targetId,item.status)}</div></article>`;
+    }
+    function todayPage() {
+      $('main').innerHTML = '<div id="overview" class="stack"></div><h2 class="heading">场馆公告</h2><div id="notices"></div>';
+      load('#overview', () => withNames(get(workbench+'/today')), ([data,names],target) => {
+        students = names;
+        const schedule = [...data.todaySchedules,...data.todayPrivateTrainings].sort((a,b) => a.startTime.localeCompare(b.startTime));
+        target.innerHTML = `<section class="welcome">${$('#runner').innerHTML}
+          <div class="intro"><small>${e(data.date)}</small><h2>你好，${e(data.coach.realName)}教练</h2></div>
+          ${stats([['今日总课程',data.todayTotalCourses],['今日团课',data.todayGroupCount],['今日私教',data.todayPrivateCount],['待消课',data.pendingConsumeCount]])}</section>
+          <h2 class="heading">待消课与待确认</h2>${list(data.pendingReminders,reminder,'暂无待处理的课程')}
+          <h2 class="heading">今日排课</h2><section class="panel stack">${list(schedule,item =>
+            `<div class="entry between"><div><div class="time">${slot(item)}</div>
+              ${item.scheduleDate ? `团课 · ${e(item.courseName)} <small>${e(item.roomName)}</small>` : `私教 · ${nameOf(item.memberId)}`}</div>${badge(item.status)}</div>`,
+            '今天暂无排课')}</section>`;
+      });
+      loadNotices(1);
+    }
+    function loadNotices(pageNum) {
+      load('#notices', () => get('/announcements',{pageNum,pageSize:10}), (data,target) => {
+        announcements = data.records.sort((a,b) => Number(b.pinned) - Number(a.pinned));
+        target.innerHTML = `<div class="panel stack">${list(announcements,(item,i) =>
+          button('notice',i,`<span>${item.pinned ? '<span class="tag gold">置顶</span> ' : ''}${e(item.title)}<br><small>${stamp(item.publishedAt)}</small></span>${icon('next')}`,'entry between'),
+          '暂无场馆公告')}${pagination(data,'notices')}</div>`;
+      });
+    }
+    function schedulesPage() {
+      $('main').innerHTML = `${segments('mode',['团课排班','私教课程'],scheduleMode)}
+        ${scheduleMode ? statusPicker('trainingStatus',['PENDING','CONFIRMED','COMPLETED','CANCELLED'],trainingStatus)
+          : `<div class="pair"><select id="range" aria-label="日期范围">${options([['week','近 7 天'],['all','全部日期']],range)}</select>
+            ${statusPicker('groupStatus',['SCHEDULED','ONGOING','FINISHED','CANCELLED'],groupStatus,'默认（不含取消）')}</div>`}
+        <div id="lessons" class="stack"></div>`;
+      loadLessons();
+    }
+    function loadLessons() {
+      if (scheduleMode) {
+        return load('#lessons', () => withNames(get(privatePath,{pageNum:trainingPage,pageSize:30,status:trainingStatus})), ([page,names],target) => {
+          students = names;
+          if (!page.records.length && trainingPage > 1) {
+            trainingPage--;
+            return loadLessons();
+          }
+          target.innerHTML = list(page.records,item => trainingCard(item,true),'暂无符合条件的私教课程') + pagination(page,'trainingPage');
+        });
+      }
+      load('#lessons', () => {
+        if (!user.coachId) throw new Error('当前账号未绑定教练档案');
+        const dates = range === 'week' ? {startDate:dateAt(),endDate:dateAt(6)} : {};
+        return get('/schedules',{coachId:user.coachId,...dates,status:groupStatus});
+      }, (rows,target) => {
+        target.innerHTML = list(rows,groupCard,'暂无符合条件的团课');
+        if ($('#roster')) loadRoster();
+      });
+    }
+    function groupCard(item) {
+      const opened = expanded === item.id;
+      const pending = item.bookedCount - item.checkedInCount - item.noShowCount;
+      const canConsume = item.status === 'SCHEDULED' || (item.status !== 'CANCELLED' && pending > 0);
+      return `<article class="panel stack" data-status="${e(item.status)}">
+        <div class="between"><h3>${e(item.courseName)}</h3>${badge(item.status)}</div>
+        <div class="time">${e(item.scheduleDate)} · ${slot(item)}</div>
+        <small>${e(item.roomName)}　已约 ${show(item.bookedCount)}/${show(item.maxCapacity)}　已核销 ${show(item.checkedInCount)}　缺席 ${show(item.noShowCount)}</small>
+        <div class="actions">${button('roster',item.id,opened ? '收起名单' : '预约名单')}${canConsume ? groupAction(item.id) : ''}</div>
+        ${opened ? '<div id="roster" class="stack"></div>' : ''}</article>`;
+    }
+    function loadRoster() {
+      load('#roster', () => withNames(get('/course-bookings',{scheduleId:expanded,pageNum:rosterPage,pageSize:50})), ([page,names],target) => {
+        students = names;
+        target.innerHTML = list(page.records,item => `<div class="entry stack compact">
+          <div class="between"><b>${nameOf(item.memberId)}</b>${badge(item.status)}</div>
+          <small>预约于 ${stamp(item.bookedAt)}${item.checkedInAt ? ' · 签到于 '+stamp(item.checkedInAt) : ''}${item.cancelReason ? ' · '+e(item.cancelReason) : ''}</small>
+          ${item.status === 'BOOKED' && target.closest('article').dataset.status !== 'CANCELLED'
+            ? `<div class="actions">${button('checkin',item.id,'单人核销')}${button('absent',item.id,'标缺席','danger')}</div>` : ''}</div>`,
+          '该场次暂无预约') + pagination(page,'rosterPage');
+      });
+    }
+    function trainingCard(item, actionable) {
+      const action = actionable && privateAction(item.id,item.status);
+      return `<article class="panel stack">
+        <div class="between"><h3>${actionable ? nameOf(item.memberId) : '私教课'} · ${e(item.trainingDate)}</h3>${badge(item.status)}</div>
+        <div class="time">${slot(item)}</div>
+        <p>训练目标　${show(item.trainingGoal)}</p>
+        ${item.coachRemark ? `<p>训练备注　${e(item.coachRemark)}</p>` : ''}
+        ${item.status === 'COMPLETED' ? `<small>${item.rating ? '评分 ★ '+e(item.rating) : '暂无评分'}　${e(item.reviewComment)}</small>` : ''}
+        ${action ? `<div class="actions">${action}${item.status === 'CONFIRMED' ? button('remark',item.id,'备注消课') : ''}
+          ${button('cancel',item.id,'取消预约','danger')}</div>` : ''}</article>`;
+    }
+
+    // 涉及课时扣减、签到与取消的操作先展示本次影响，再提交一次。
+    const operations = {
+      consume:['一键消课签到','将本场所有仍处于「已预约」状态的学员标为已签到。请先单独标记缺席学员。'],
+      checkin:['单人核销','确认将这位学员标记为已签到？'],
+      absent:['标记缺席','该学员将不再参与本场批量签到。'],
+      complete:['一键消课','确认完成本次私教课程并扣减 1 课时？'],
+      remark:['备注消课','提交后将保存训练备注并扣减 1 课时。'],
+      cancel:['取消预约','确认取消本次私教预约？仅开课前可取消。']
+    };
+    function confirmOperation(action,id,control) {
+      const [title,info] = operations[action];
+      const context = control.closest('.entry,article');
+      const name = context.querySelector('h3,b')?.textContent;
+      const when = control.closest('article').querySelector('.time,.row.muted')?.textContent;
+      openSheet(title,`<form id="operation" data-action="${action}" data-id="${id}">
+        <div class="panel stack"><h3>${e(name)}</h3><small>${e(when)}</small><p>${info}</p>
+        ${action === 'remark' ? '<label>训练备注<textarea name="coachRemark" rows="4" maxlength="1000" required placeholder="记录训练内容和下次计划"></textarea></label>' : ''}</div>
+        <div class="pair">${button('close','','返回')}<button class="primary">确认提交</button></div></form>`);
+    }
+    async function applyOperation(action,id,remark) {
+      let message;
+      if (action === 'consume') {
+        const result = await post(`/schedules/${id}/consume-checkin`);
+        message = `本次已签到 ${result.checkedInCount} 人`;
+      } else if (action === 'checkin' || action === 'absent') {
+        await post(`/course-bookings/${id}/checkin`,{status:action === 'checkin' ? 'CHECKED_IN' : 'NO_SHOW'});
+        message = action === 'checkin' ? '签到成功' : '已标记缺席';
+      } else {
+        const path = privatePath + '/' + id;
+        if (action === 'complete' || action === 'remark') {
+          if (action === 'remark' && !remark.trim()) throw new Error('请输入训练备注');
+          await post(path+'/complete',remark ? {coachRemark:remark.trim()} : {});
+          message = '私教消课成功，已扣减 1 课时';
+        } else {
+          await post(path+'/'+action);
+          message = action === 'confirm' ? '已确认预约' : '已取消预约';
+        }
+      }
+      closeSheet();
+      toast(message);
+      if (tab === 0) todayPage();
+      else loadLessons();
+    }
+
+    function studentsPage() {
+      $('main').innerHTML = `<div class="field">${icon('search')}<input id="search" type="search" aria-label="搜索学员" placeholder="搜索姓名、会员号或手机号"></div>
+        <div id="students" class="stack"></div>`;
+      load('#students', () => get(studentPath), data => {
+        students = data;
+        filterStudents();
+        $('#search').oninput = filterStudents;
+      });
+    }
+    function filterStudents() {
+      const keyword = $('#search').value.trim().toLowerCase();
+      const matches = students.filter(s => [s.realName,s.memberNo,s.phone].some(v => v?.toLowerCase().includes(keyword)));
+      $('#students').innerHTML = list(matches,s => button('student',s.memberId,`
+        <span class="between"><span class="row"><span class="avatar">${e(s.realName?.slice(0,1))}</span>
+          <span>${e(s.realName)}　<span class="tag">${show(s.levelName)}</span><br><small>${e(s.memberNo)} · ${e(s.phone)}</small></span></span>${icon('next')}</span>
+        <small>主卡　${show(s.primaryCardNo)} · ${show(s.primaryPlanName)}</small>
+        <span class="between"><span class="tag gold">剩余私教 ${show(s.remainingPrivateLessons)} 课时</span><small>已完成 ${show(s.completedLessonsCount)} 课时</small></span>`,
+        'panel stack text-left w-full'),keyword ? '未找到匹配的学员' : '暂无绑定学员');
+    }
+    function openStudent(id) {
+      openSheet('学员详情', '<div id="detail" class="stack"></div>');
+      load('#detail', () => get(studentPath+'/'+id), data => {
+        detail = data;
+        detailPanel(0);
+      });
+    }
+    function detailPanel(index) {
+      const {member,cards,privateLessons,groupBookings} = detail;
+      $('#detail').innerHTML = `<div><h3>${e(member.realName)} · ${show(member.levelName)}</h3>
+        <small>${e(member.memberNo)}　${e(member.phone)}</small></div>
+        ${segments('detail',['持卡明细','上课记录','体测档案'],index)}<div class="stack" id="records"></div>`;
+      const records = $('#records');
+      if (index === 0) {
+        records.innerHTML = list(cards,c => `<article class="panel stack">
+          <div class="between"><h3>${show(c.planName)}</h3>${badge(c.status)}</div><small>卡号　${e(c.cardNo)}</small>
+          <p>生效日　${show(c.startDate)}<br>到期日　${show(c.endDate)}</p>
+          <div class="between"><b>余次　${show(c.remainingTimes)} / ${show(c.totalTimes)}</b>余额　${money(c.balance)}</div></article>`,'暂无持卡记录');
+      } else if (index === 1) {
+        records.innerHTML = `<h3 class="heading">私教课</h3>${list(privateLessons,item => trainingCard(item,false),'暂无私教课记录')}
+          <h3 class="heading">团课</h3>${list(groupBookings,b => `<article class="panel stack">
+          <div class="between"><b>团课场次 #${e(b.scheduleId)}</b>${badge(b.status)}</div>
+          <small>预约时间　${stamp(b.bookedAt)}${b.checkedInAt ? '<br>签到时间　'+stamp(b.checkedInAt) : ''}</small>
+          ${b.cancelReason ? `<p>取消原因　${e(b.cancelReason)}</p>` : ''}</article>`,'暂无团课记录')}`;
+      } else loadMetrics();
+    }
+    const metricsPath = () => `/members/${detail.member.id}/body-metrics`;
+    function metricItem(item) {
+      return `<article class="panel stack"><h3>${e(item.recordDate)} · BMI ${show(item.bmi)}</h3>
+        <div class="pair"><span>身高　${show(item.heightCm,' cm')}</span><span>体重　${show(item.weightKg,' kg')}</span>
+        <span>体脂率　${show(item.bodyFatRate,'%')}</span><span>肌肉量　${show(item.muscleMassKg,' kg')}</span></div>
+        <p>基础代谢　${show(item.basalMetabolism,' kcal')}</p>${item.remark ? `<small>${e(item.remark)}</small>` : ''}</article>`;
+    }
+    function loadMetrics() {
+      load('#records', () => get(metricsPath()), (data,target) => {
+        data.sort((a,b) => b.recordDate.localeCompare(a.recordDate) || b.id-a.id);
+        target.innerHTML = `<h3 class="heading">最新体测</h3>${data.length ? metricItem(data[0]) : empty('暂无体测记录')}
+          <form class="panel" id="metrics"><h3>录入体测</h3>
+            <label>体测日期<input type="date" required name="recordDate" value="${dateAt()}" max="${dateAt()}"></label>
+            <div class="pair">
+              <label>身高 (cm)<input type="number" required name="heightCm" min="30" max="300" step="0.1" inputmode="decimal"></label>
+              <label>体重 (kg)<input type="number" required name="weightKg" min="1" max="500" step="0.1" inputmode="decimal"></label>
+              <label>体脂率 (%)<input type="number" name="bodyFatRate" min="0" max="100" step="0.1" inputmode="decimal" placeholder="选填"></label>
+              <label>肌肉量 (kg)<input type="number" name="muscleMassKg" min="0" max="9999.9" step="0.1" inputmode="decimal" placeholder="选填"></label>
+            </div>
+            <label>基础代谢 (kcal)<input type="number" name="basalMetabolism" min="1" max="2147483647" inputmode="numeric" placeholder="选填"></label>
+            <label>备注<textarea rows="2" name="remark" maxlength="500" placeholder="选填"></textarea></label>
+            <button class="primary">保存体测记录</button>
+          </form>${data.length > 1 ? '<h3 class="heading">历史体测</h3>'+data.slice(1).map(metricItem).join('') : ''}`;
+      });
+    }
+    async function saveMetrics(fields) {
+      const data = {recordDate:fields.recordDate};
+      for (const key of ['heightCm','weightKg','bodyFatRate','muscleMassKg','basalMetabolism']) {
+        if (fields[key] !== '') data[key] = Number(fields[key]);
+      }
+      if (fields.remark.trim()) data.remark = fields.remark.trim();
+      await post(metricsPath(),data);
+      toast('已保存体测记录');
+      modal.scrollTop = 0;
+      loadMetrics();
+    }
+
+    function profilePage() {
+      $('main').innerHTML = `<div id="profile"></div><div id="summary"></div>
+        ${segments('profileMode',['门店设备快查','资料与改密'],profileMode)}
+        <div id="settings" class="stack"></div>${button('logout','','退出登录','danger')}`;
+      loadProfile();
+      load('#summary', () => get(workbench+'/summary'), (data,target) => {
+        target.innerHTML = `<section class="panel stack"><div class="between"><h3 class="heading">本月授课业绩</h3><small>${e(data.month)}</small></div>
+          ${stats([['已完成团课',data.completedGroupLessons],['已完成私教',data.completedPrivateLessons],
+            ['服务人次',data.studentVisits],['月均评分',data.monthlyAvgRating]])}</section>`;
+      });
+      if (profileMode) accountForms();
+      else loadStores();
+    }
+    function loadProfile() {
+      load('#profile', () => get(workbench+'/profile'), (data,target) => {
+        target.innerHTML = `<article class="welcome stack"><div class="between"><h2>${e(data.realName)}</h2>
+          <span class="tag gold">★ ${show(data.avgRating)}</span></div>
+          <small>工号 ${show(data.coachNo)}　课时费 ${money(data.hourlyRate)}</small>
+          <div>专长　${show(data.specialty)}<br>资质　${show(data.certification)}</div><small class="copy">${show(data.bio)}</small></article>`;
+      });
+    }
+    function loadStores() {
+      load('#settings', () => get('/stores'), (stores,target) => {
+        if (!stores.length) {
+          target.innerHTML = empty('暂无门店');
+          return;
+        }
+        if (!stores.some(s => s.id === storeId)) storeId = stores[0].id;
+        target.innerHTML = `<select id="store" aria-label="选择门店">${options(stores.map(s => [s.id,s.storeName]),storeId)}</select>
+          <div id="filters" class="pair"></div><div id="equipment" class="stack"></div>`;
+        loadEquipment(true);
+      });
+    }
+    // 从门店未筛选的结果提取分区，筛选为空时仍可切换其他分区。
+    function loadEquipment(reset = false) {
+      if (reset) {
+        zone = equipmentStatus = '';
+        $('#filters').replaceChildren();
+      }
+      load('#equipment', () => get(`/stores/${storeId}/equipments`,{zoneName:zone,status:equipmentStatus}), ({store,equipments},target) => {
+        if (reset) {
+          zones = [...new Set(equipments.map(item => item.zoneName).filter(Boolean))];
+          $('#filters').innerHTML = `<select id="zone" aria-label="设备分区">${options([['','全部分区'],...zones.map(z => [z,z])],zone)}</select>
+            ${statusPicker('equipmentStatus',['AVAILABLE','IN_USE','MAINTENANCE'],equipmentStatus)}`;
+        }
+        target.innerHTML = `<small>全店设备 ${show(store.totalEquipments)} · 空闲 ${show(store.availableEquipments)} · 使用中 ${show(store.inUseEquipments)} · 维护中 ${show(store.maintenanceEquipments)}</small>
+          <div class="panel stack">${list(equipments,item => `<div class="entry between">
+          <div><b>${e(item.equipmentName)}</b><br><small>${e(item.zoneName)} · ${e(item.equipmentCode)}</small></div>
+          ${badge(item.status)}</div>`,'暂无符合条件的设备')}</div>`;
+      });
+    }
+    function accountForms() {
+      $('#settings').innerHTML = `<form id="account" class="panel">
+        <h3>个人资料</h3>
+        <label>姓名<input name="realName" autocomplete="name" required maxlength="50" value="${e(user.realName)}"></label>
+        <label>手机号<input name="phone" type="tel" autocomplete="tel" inputmode="numeric" required pattern="[0-9]{11}" maxlength="11" value="${e(user.phone)}"></label>
+        <label>邮箱<input name="email" type="email" autocomplete="email" maxlength="254" value="${e(user.email)}"></label>
+        <label>头像地址<input name="avatar" maxlength="500" value="${e(user.avatar)}"></label>
+        <button class="primary">保存资料</button></form>
+        <form id="password" class="panel"><h3>安全改密</h3>
+        <label>原密码<input name="oldPassword" type="password" autocomplete="current-password" required maxlength="72"></label>
+        <label>新密码<input name="newPassword" type="password" autocomplete="new-password" required minlength="6" maxlength="72" placeholder="6 至 72 个字符"></label>
+        <label>确认新密码<input name="repeat" type="password" autocomplete="new-password" required minlength="6" maxlength="72"></label>
+        <button class="soft">修改密码</button></form>`;
+    }
+    async function updateProfile(fields) {
+      const data = Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.trim()]));
+      if (!data.realName) throw new Error('姓名不能为空');
+      const updated = await put('/auth/profile',data);
+      if (updated.role !== 'COACH') return signOut('当前账号非教练角色，请使用管理后台或会员端 H5');
+      user = updated;
+      loadProfile();
+      toast('个人资料已保存');
+    }
+    async function updatePassword({oldPassword,newPassword,repeat}) {
+      if (!oldPassword.trim() || !newPassword.trim()) throw new Error('密码不能为空');
+      if (newPassword === oldPassword) throw new Error('新密码须与旧密码不同');
+      if (newPassword !== repeat) throw new Error('两次输入的新密码不一致');
+      await put('/auth/password',{oldPassword,newPassword});
+      $('#password').reset();
+      toast('密码已修改');
+    }
+    async function logout() {
+      try { await post('/auth/logout'); }
+      finally { if (token) signOut(); }
+    }
+
+    document.addEventListener('submit',event => {
+      event.preventDefault();
+      const form = event.target;
+      const data = Object.fromEntries(new FormData(form));
+      submitOnce(event.submitter || form.querySelector('button:not([type=button])'), () => {
+        switch (form.id) {
+          case 'login': return login(data);
+          case 'config':
+            saveBase();
+            $('#loginError').replaceChildren();
+            toast('接口地址已更新');
+            break;
+          case 'operation': return applyOperation(form.dataset.action, Number(form.dataset.id), data.coachRemark);
+          case 'metrics': return saveMetrics(data);
+          case 'account': return updateProfile(data);
+          case 'password': return updatePassword(data);
+        }
+      });
+    });
+    document.addEventListener('click',event => {
+      const control = event.target.closest('button[data-do]');
+      if (!control || busy) return;
+      const action = control.dataset.do, id = Number(control.dataset.value);
+      switch (action) {
+        case 'demo': {
+          const fields = $('#login').elements;
+          fields.account.value = demos[id][1];
+          fields.password.value = '123456';
+          $('#loginError').replaceChildren();
+          document.querySelectorAll('.demo').forEach(el => el.setAttribute('aria-pressed',el === control));
+          break;
+        }
+        case 'eye': {
+          const input = $('#login').elements.password;
+          const reveal = input.type === 'password';
+          input.type = reveal ? 'text' : 'password';
+          control.setAttribute('aria-label',reveal ? '隐藏密码' : '显示密码');
+          control.innerHTML = icon(reveal ? 'hide' : 'eye');
+          break;
+        }
+        case 'default': $('#apiBase').value = DEFAULT_BASE; saveBase(); toast('已恢复默认地址'); break;
+        case 'reset': signOut(); break;
+        case 'retry': restore(); break;
+        case 'tab': navigate(id); break;
+        case 'refresh': navigate(tab); break;
+        case 'close': closeSheet(); break;
+        case 'notices': loadNotices(id); break;
+        case 'notice': {
+          const item = announcements[id];
+          openSheet('场馆公告',`<article class="panel stack"><h3>${e(item.title)}</h3><small>${stamp(item.publishedAt)}</small><p class="copy">${e(item.content)}</p></article>`);
+          break;
+        }
+        case 'mode': scheduleMode = id; schedulesPage(); break;
+        case 'roster':
+          expanded = expanded === id ? null : id;
+          rosterPage = 1;
+          // 保留当前滚动位置，不重复请求已加载的排课。
+          if ($('#roster')) {
+            $('#roster').closest('article').querySelector('[data-do=roster]').textContent = '预约名单';
+            $('#roster').remove();
+          }
+          if (expanded) {
+            const article = control.closest('article');
+            control.textContent = '收起名单';
+            article.insertAdjacentHTML('beforeend','<div class="stack" id="roster"></div>');
+            loadRoster();
+          }
+          break;
+        case 'rosterPage': rosterPage = id; loadRoster(); break;
+        case 'trainingPage': trainingPage = id; loadLessons(); window.scrollTo(0,0); break;
+        case 'confirm': submitOnce(control, () => applyOperation(action,id)); break;
+        case 'student': openStudent(id); break;
+        case 'detail': detailPanel(id); break;
+        case 'profileMode': profileMode = id; profilePage(); break;
+        case 'logout': submitOnce(control,logout); break;
+        default: if (Object.hasOwn(operations,action)) confirmOperation(action,id,control);
+      }
+    });
+    document.addEventListener('change',({target}) => {
+      switch (target.id) {
+        case 'range': range = target.value; expanded = null; loadLessons(); break;
+        case 'groupStatus': groupStatus = target.value; expanded = null; loadLessons(); break;
+        case 'trainingStatus': trainingStatus = target.value; trainingPage = 1; loadLessons(); break;
+        case 'store': storeId = Number(target.value); loadEquipment(true); break;
+        case 'zone': zone = target.value; loadEquipment(); break;
+        case 'equipmentStatus': equipmentStatus = target.value; loadEquipment(); break;
+      }
+    });
+    restore();
+  </script>
+</body>
+</html>
