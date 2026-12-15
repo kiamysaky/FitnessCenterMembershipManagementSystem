@@ -570,7 +570,7 @@ class CoreBackendIntegrationTest {
                 """, String.class)).containsExactlyInAnyOrder("sys_user", "member_profile", "coach_profile",
                 "body_metric_record", "card_plan", "member_card", "course", "course_schedule", "course_booking",
                 "private_training_booking", "checkin_record", "finance_transaction", "announcement",
-                "sys_notification", "feedback_record", "audit_log");
+                "sys_notification", "feedback_record", "audit_log", "gym_store", "gym_equipment");
         assertThat(jdbc.queryForList("PRAGMA foreign_key_check")).isEmpty();
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO sys_notification (user_id, title, content, biz_type, created_at)
