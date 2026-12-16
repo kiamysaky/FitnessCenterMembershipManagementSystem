@@ -13,6 +13,7 @@ import com.fitness.dto.PageRequest;
 import com.fitness.entity.CheckinRecord;
 import com.fitness.entity.MemberCard;
 import com.fitness.mapper.CheckinRecordMapper;
+import com.fitness.mapper.GymEquipmentMapper;
 import com.fitness.mapper.MemberCardMapper;
 import com.fitness.mapper.MemberProfileMapper;
 import com.fitness.service.CheckinService;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CheckinServiceImpl implements CheckinService {
     private final CheckinRecordMapper checkins;
+    private final GymEquipmentMapper equipment;
     private final MemberCardMapper cards;
     private final MemberProfileMapper members;
     private final MemberAccess access;
@@ -35,8 +37,10 @@ public class CheckinServiceImpl implements CheckinService {
     private final BusinessTime time;
 
     public CheckinServiceImpl(CheckinRecordMapper checkins, MemberCardMapper cards, MemberProfileMapper members,
-                              MemberAccess access, MemberEligibility eligibility, BusinessTime time) {
+                              GymEquipmentMapper equipment, MemberAccess access, MemberEligibility eligibility,
+                              BusinessTime time) {
         this.checkins = checkins;
+        this.equipment = equipment;
         this.cards = cards;
         this.members = members;
         this.access = access;
@@ -114,7 +118,10 @@ public class CheckinServiceImpl implements CheckinService {
         record.setDurationMinutes(Math.max(0, minutes));
         record.setStatus(CheckinStatus.CHECKED_OUT);
         checkins.updateById(record);
-        return toView(record, null, inGymCount(null));
+        long remaining = checkins.selectCount(Wrappers.<CheckinRecord>lambdaQuery()
+                .eq(CheckinRecord::getStatus, CheckinStatus.IN_GYM));
+        equipment.releaseExcessInMainStore(remaining, now);
+        return toView(record, null, remaining);
     }
 
     /** 自助签到只取登录账号绑定的档案，同时提交的会员 ID 和关键词均须指向本人。 */

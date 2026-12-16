@@ -43,8 +43,7 @@ public class StoreServiceImpl implements StoreService {
     @Transactional(readOnly = true)
     public StoreEquipmentOverviewVO equipments(long storeId, String zoneName, EquipmentStatus status) {
         // 同一事务内读取摘要和明细，筛选条件只应用于明细。
-        StoreVO store = stores.summaries(storeId).stream().findFirst()
-                .orElseThrow(() -> BusinessException.notFound("门店不存在"));
+        StoreVO store = requireStore(storeId);
         String zone = zoneName == null ? "" : zoneName.strip();
         List<EquipmentVO> items = equipment.selectList(Wrappers.<GymEquipment>lambdaQuery()
                 .eq(GymEquipment::getStoreId, storeId)
@@ -63,6 +62,12 @@ public class StoreServiceImpl implements StoreService {
             throw BusinessException.notFound("设备不存在");
         }
         EquipmentStatus previous = item.getStatus();
+        if (request.status() == EquipmentStatus.IN_USE && previous != EquipmentStatus.IN_USE) {
+            StoreVO store = requireStore(item.getStoreId());
+            if (store.inUseEquipments() + 1 > store.currentInGymCount()) {
+                throw BusinessException.badRequest("当前门店实时在场人数不足，使用中设备数不能超过实时在场人数");
+            }
+        }
         item.setStatus(request.status());
         if (request.remark() != null) {
             item.setRemark(request.remark().strip());
@@ -72,6 +77,11 @@ public class StoreServiceImpl implements StoreService {
         audit.record(operator, "STORE", "EQUIPMENT_STATUS",
                 "设备 " + item.getEquipmentCode() + " 状态由 " + previous + " 更新为 " + item.getStatus());
         return toView(item);
+    }
+
+    private StoreVO requireStore(long storeId) {
+        return stores.summaries(storeId).stream().findFirst()
+                .orElseThrow(() -> BusinessException.notFound("门店不存在"));
     }
 
     private EquipmentVO toView(GymEquipment item) {
