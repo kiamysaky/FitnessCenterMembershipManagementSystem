@@ -141,11 +141,11 @@ WITH devices(id, store_id, equipment_code, equipment_name, zone_name, status, re
         (2, 1, 'GG-002', '椭圆机 01', '有氧区', 'IN_USE', NULL),
         (3, 1, 'GG-003', '坐姿推胸机', '力量区', 'AVAILABLE', NULL),
         (4, 1, 'GG-004', '高位下拉机', '力量区', 'MAINTENANCE', '更换钢索'),
-        (5, 1, 'GG-005', '深蹲架 01', '自由重量区', 'IN_USE', NULL),
+        (5, 1, 'GG-005', '深蹲架 01', '自由重量区', 'AVAILABLE', NULL),
         (6, 1, 'GG-006', '卧推凳 01', '自由重量区', 'AVAILABLE', NULL),
         (7, 2, 'DH-001', '跑步机 01', '有氧区', 'MAINTENANCE', '跑带保养'),
         (8, 2, 'DH-002', '动感单车 01', '有氧区', 'AVAILABLE', NULL),
-        (9, 2, 'DH-003', '腿举机', '力量区', 'IN_USE', NULL),
+        (9, 2, 'DH-003', '腿举机', '力量区', 'AVAILABLE', NULL),
         (10, 2, 'DH-004', '坐姿划船机', '力量区', 'AVAILABLE', NULL),
         (11, 2, 'DH-005', '深蹲架 01', '自由重量区', 'AVAILABLE', NULL),
         (12, 2, 'DH-006', '可调哑铃凳', '自由重量区', 'AVAILABLE', NULL)

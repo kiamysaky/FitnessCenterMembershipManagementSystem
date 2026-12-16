@@ -19,6 +19,10 @@ public class BusinessException extends RuntimeException {
         return status;
     }
 
+    public static BusinessException badRequest(String message) {
+        return new BusinessException(message);
+    }
+
     public static BusinessException unauthorized(String message) {
         return new BusinessException(HttpStatus.UNAUTHORIZED, message);
     }

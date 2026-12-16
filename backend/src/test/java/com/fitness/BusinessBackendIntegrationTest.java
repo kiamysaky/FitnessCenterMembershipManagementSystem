@@ -829,13 +829,16 @@ class BusinessBackendIntegrationTest {
             assertThat(main.get("id").asLong()).isEqualTo(1);
             assertThat(main.get("storeName").asText()).isEqualTo("光谷核心旗舰店");
             assertThat(main.get("currentInGymCount").asLong()).isEqualTo(1);
-            assertThat(main.get("availableEquipments").asLong()).isEqualTo(3);
-            assertThat(main.get("inUseEquipments").asLong()).isEqualTo(2);
+            assertThat(main.get("availableEquipments").asLong()).isEqualTo(4);
+            assertThat(main.get("inUseEquipments").asLong()).isEqualTo(1);
             assertThat(main.get("maintenanceEquipments").asLong()).isEqualTo(1);
-            assertThat(main.get("occupancyRate").decimalValue()).isEqualByComparingTo("33.3");
+            assertThat(main.get("occupancyRate").decimalValue()).isEqualByComparingTo("16.7");
             assertThat(stores.get(1).get("id").asLong()).isEqualTo(2);
             assertThat(stores.get(1).get("currentInGymCount").asLong()).isZero();
-            assertThat(stores.get(1).get("occupancyRate").decimalValue()).isEqualByComparingTo("16.7");
+            assertThat(stores.get(1).get("availableEquipments").asLong()).isEqualTo(5);
+            assertThat(stores.get(1).get("inUseEquipments").asLong()).isZero();
+            assertThat(stores.get(1).get("maintenanceEquipments").asLong()).isEqualTo(1);
+            assertThat(stores.get(1).get("occupancyRate").decimalValue()).isEqualByComparingTo("0.0");
             for (JsonNode store : stores) {
                 assertThat(store.get("totalEquipments").asLong()).isEqualTo(6).isEqualTo(
                         store.get("availableEquipments").asLong() + store.get("inUseEquipments").asLong()
@@ -844,7 +847,10 @@ class BusinessBackendIntegrationTest {
             assertThat(data(send(get(EQUIPMENTS, 1), token)).get("store")).isEqualTo(main);
         }
         send(post(CHECKINS + "/3/out"), staff).andExpect(status().isOk());
-        send(get(STORES), member1).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].currentInGymCount").value(0));
+        send(get(STORES), member1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].currentInGymCount").value(0))
+                .andExpect(jsonPath("$.data[0].inUseEquipments").value(0));
+        assertThat(text("SELECT status FROM gym_equipment WHERE id = 2")).isEqualTo("AVAILABLE");
     }
 
     @Test
@@ -853,7 +859,7 @@ class BusinessBackendIntegrationTest {
         send(get(EQUIPMENTS, 1).param("zoneName", "有氧区"), member1).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.equipments[*].id", contains(1, 2)));
         send(get(EQUIPMENTS, 1).param("status", "IN_USE"), staff).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.equipments[*].id", contains(2, 5)));
+                .andExpect(jsonPath("$.data.equipments[*].id", contains(2)));
         send(get(EQUIPMENTS, 1).param("zoneName", "有氧区").param("status", "AVAILABLE"), coach1)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.store.totalEquipments").value(6))
                 .andExpect(jsonPath("$.data.equipments", hasSize(1)))
@@ -871,6 +877,8 @@ class BusinessBackendIntegrationTest {
     @Test
     @DisplayName("前台和管理员切换设备状态，立即更新占用率并记录经办人")
     void equipmentUpdatesRefreshSummaryAndAudit() throws Exception {
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 1)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activeInGymCount").value(2));
         String old = "2020-01-01T00:00:00+08:00";
         jdbc.update("UPDATE gym_equipment SET updated_at = ? WHERE id = 1", old);
         JsonNode item = data(send(patch(EQUIPMENT_STATUS, 1), staff, Map.of("status", "IN_USE", "remark", "正在使用")));
@@ -879,18 +887,48 @@ class BusinessBackendIntegrationTest {
         assertThat(item.get("updatedAt").asText()).isNotEqualTo(old)
                 .isEqualTo(text("SELECT updated_at FROM gym_equipment WHERE id = 1"));
         send(get(STORES), member1).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].availableEquipments").value(2))
-                .andExpect(jsonPath("$.data[0].inUseEquipments").value(3))
-                .andExpect(jsonPath("$.data[0].occupancyRate").value(50.0));
+                .andExpect(jsonPath("$.data[0].availableEquipments").value(3))
+                .andExpect(jsonPath("$.data[0].inUseEquipments").value(2))
+                .andExpect(jsonPath("$.data[0].occupancyRate").value(33.3));
         send(patch(EQUIPMENT_STATUS, 1), admin, Map.of("status", "AVAILABLE")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
         send(get(STORES), coach1).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].inUseEquipments").value(2))
-                .andExpect(jsonPath("$.data[0].occupancyRate").value(33.3));
+                .andExpect(jsonPath("$.data[0].inUseEquipments").value(1))
+                .andExpect(jsonPath("$.data[0].occupancyRate").value(16.7));
         assertThat(jdbc.queryForList("""
                 SELECT operator_id FROM audit_log WHERE module = 'STORE' AND action = 'EQUIPMENT_STATUS'
                 ORDER BY id
                 """, Long.class)).containsExactly(2L, 1L);
+    }
+
+    @Test
+    @DisplayName("门店在场人数不足时拒绝新增占用，设备和审计均不变")
+    void rejectsExcessEquipmentUsage() throws Exception {
+        for (int id : List.of(5, 9)) {
+            String query = "SELECT * FROM gym_equipment WHERE id = ?";
+            var before = jdbc.queryForMap(query, id);
+            assertThat(before.get("status")).isEqualTo("AVAILABLE");
+            send(patch(EQUIPMENT_STATUS, id), staff, Map.of("status", "IN_USE", "remark", "正在使用"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("当前门店实时在场人数不足，使用中设备数不能超过实时在场人数"));
+            assertThat(jdbc.queryForMap(query, id)).isEqualTo(before);
+        }
+        assertThat(number("SELECT COUNT(*) FROM audit_log WHERE module = 'STORE'")).isZero();
+    }
+
+    @Test
+    @DisplayName("签退只释放超额的高编号设备，并同步更新时间")
+    void checkoutReleasesHighestEquipmentIdFirst() throws Exception {
+        send(patch(EQUIPMENT_STATUS, 2), staff, Map.of("status", "IN_USE")).andExpect(status().isOk());
+        send(post(CHECKINS + "/in"), staff, Map.of("memberId", 1)).andExpect(status().isOk());
+        send(patch(EQUIPMENT_STATUS, 5), staff, Map.of("status", "IN_USE")).andExpect(status().isOk());
+        String old = "2020-01-01T00:00:00+08:00";
+        jdbc.update("UPDATE gym_equipment SET updated_at = ? WHERE id = 5", old);
+        send(post(CHECKINS + "/3/out"), staff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activeInGymCount").value(1));
+        assertThat(text("SELECT status FROM gym_equipment WHERE id = 2")).isEqualTo("IN_USE");
+        assertThat(text("SELECT status FROM gym_equipment WHERE id = 5")).isEqualTo("AVAILABLE");
+        assertThat(text("SELECT updated_at FROM gym_equipment WHERE id = 5")).isNotEqualTo(old);
     }
 
     @Test
