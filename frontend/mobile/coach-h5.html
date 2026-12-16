@@ -1,192 +1,473 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="platform-mobile">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#142543">
-  <title>健身中心 · 教练工作台</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="hsl(268 38% 98%)">
+  <title>健身中心 · 教练端</title>
   <script async src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <script async src="https://cdn.jsdelivr.net/npm/axios@1.22.0/dist/axios.min.js"></script>
   <style>
-    /* CDN 加载前及离线时保持相同的手机布局。 */
-    :root { --ink:#142543; --sub:#5d6c83; --line:#e0e6ef; --paper:#f3f6fb; --accent:#ffab35; --warm:#924408 }
-    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
-    body,h1,h2,h3,p,form { margin:0 }
-    body { font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink);
-      background:radial-gradient(ellipse at 50% 10%,#f7f9fd,#e1e8f1); overflow-wrap:anywhere }
-    h1 { font-size:25px; font-weight:800 }
-    h2 { font-size:18px; font-weight:750 }
-    h3 { font-size:16px; font-weight:700 }
-    small,.muted { font-size:13px; color:var(--sub) }
-    strong,b { font-weight:700 }
-    button,input,select,textarea { color:inherit; font:inherit; min-width:0; padding:0; margin:0 }
-    button,summary { cursor:pointer }
-    button { border:0; background:none; font-weight:650; transition:transform .15s,background .15s }
-    button:disabled { opacity:.58; cursor:wait }
-    button:not(:disabled):active { transform:scale(.97) }
-    :focus-visible { outline:3px solid #347ecf; outline-offset:2px }
-    input,select,textarea { display:block; width:100%; padding:11px 12px; border-radius:12px; background:#f8fafd;
-      border:1px solid #d9e1ec; min-height:46px; font-size:16px; font-weight:400; appearance:auto }
-    select { font-size:14px }
-    input:focus,textarea:focus,select:focus { background:white; outline:3px solid #40659e20; border-color:#6584b1 }
-    input::placeholder,textarea::placeholder { font-size:14px; color:#78869b }
-    textarea { resize:vertical }
-    label { display:grid; gap:7px; font-size:14px; font-weight:600; min-width:0 }
-    svg { display:block; flex:none }
-    .icon { width:20px; height:20px; flex:none }
-    .stack,form { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
-    .pair,.stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-    .row,.between,.primary,.soft,.danger,.round,.brand,.actions,.tag,.avatar { display:flex; align-items:center; gap:8px }
-    .between { justify-content:space-between }
-    .row>*,.between>* { min-width:0 }
-    .primary,.soft,.danger,.round,.avatar { justify-content:center }
-    .actions { flex-wrap:wrap }
-    .actions button { flex:1 0 auto }
-    .primary,.soft,.danger { padding:10px 13px; border-radius:12px; min-height:43px }
-    .primary { background:var(--accent); color:#17243b; font-weight:750 }
-    .primary:hover { background:#ffb950 }
-    .soft,.round { background:#eaf0f9; color:#264974 }
-    .soft:hover,.round:hover { background:#dbe7f7 }
-    .danger { background:#fff0eb; color:#a93320 }
-    .round,.avatar { width:40px; height:40px; border-radius:50%; flex:none }
-    .avatar { background:#e1ebfc; color:#285389; font-size:17px; font-weight:750 }
-    .tag { display:inline-flex; width:fit-content; flex:none; padding:3px 9px; font-size:12px; border-radius:8px;
-      color:#335680; background:#e9f1ff; font-weight:650 }
-    .gold { color:var(--warm); background:#fff1d9 }
-    .gray { color:#586578; background:#edf1f6 }
-    .good { color:#096355; background:#d8f6ed }
-    .copy { white-space:pre-wrap; line-height:1.8 }
-    .text-left { text-align:left }
-    .mx-auto { margin-inline:auto }
-    .max-w-md { max-width:28rem }
-    .w-full { width:100% }
-    .grow { flex-grow:1 }
-    #phone { min-height:100vh; min-height:100dvh; background:var(--paper); box-shadow:0 12px 55px #1a365419 }
-    #phone.login { background:white }
-    .hero,.welcome { position:relative; isolation:isolate; overflow:hidden; color:white;
-      background:linear-gradient(115deg,#101f39 12%,#203963 80%,#264675) }
-    .hero { padding:calc(25px + env(safe-area-inset-top)) 24px 58px }
-    .brand { font-size:17px; font-weight:750; letter-spacing:1px }
-    .hero h1 { font-size:clamp(27px,8vw,35px); letter-spacing:1px; margin:35px 0 4px; line-height:1.3 }
-    .hero p { color:#d2ddf1; letter-spacing:1px; font-size:13px }
-    .athlete { position:absolute; z-index:-1; right:-4%; height:100%; bottom:0; width:60%; pointer-events:none }
-    .login-body { position:relative; background:white; border-radius:26px 26px 0 0; margin-top:-24px;
-      padding:24px 24px calc(14px + env(safe-area-inset-bottom)) }
-    .heading { display:flex; align-items:center; gap:9px }
-    .heading:before { content:""; width:5px; height:17px; transform:skew(-14deg); border-radius:2px; background:var(--accent) }
-    .login-body h2 { margin-bottom:19px; font-size:21px }
-    .field { display:flex; align-items:center; position:relative; color:#627590 }
-    .field>.icon { position:absolute; left:15px }
-    .field input { padding-inline:45px; min-height:50px; color:var(--ink) }
-    .field button { position:absolute; right:2px; width:44px; height:44px; display:grid; place-items:center }
-    #login .primary { min-height:51px; font-size:16px; margin-top:6px; box-shadow:0 5px 13px #ee921d30 }
-    .divider { display:flex; gap:12px; align-items:center; margin:26px 0 14px; color:var(--sub); font-size:13px }
-    .divider:before,.divider:after { content:""; background:var(--line); height:1px; flex:1 }
-    .demo { border:1px solid var(--line); background:#f7f9fd; border-radius:15px; padding:13px 10px; text-align:left; justify-content:center }
-    .demo small { display:block; font-size:11px; font-weight:500; margin-top:3px }
-    .demo b { font-size:11px; color:var(--sub); margin-left:5px; font-weight:500 }
-    .demo:hover,.demo[aria-pressed=true] { background:#fff8ee; border-color:#f2ad50 }
-    details { border-top:1px solid var(--line); margin-top:22px }
-    summary { padding:15px 0; color:var(--sub); list-style:none; font-size:13px }
-    summary::-webkit-details-marker { display:none }
-    details[open] summary>.icon { transform:rotate(90deg) }
-    .error { color:#a6311e; background:#fff2ed; border-radius:10px; padding:10px 12px }
-    .error:empty { display:none }
-    header { padding:calc(17px + env(safe-area-inset-top)) 19px 14px }
-    header .round { background:white; border:1px solid var(--line) }
-    main { padding:0 16px calc(100px + env(safe-area-inset-bottom)) }
-    nav { position:fixed; width:min(100%,28rem); z-index:3; bottom:0; left:50%; transform:translateX(-50%); background:#fffffffa;
-      border-top:1px solid var(--line); display:flex; padding:8px 4px calc(8px + env(safe-area-inset-bottom)) }
-    nav button { flex:1; display:grid; justify-items:center; color:var(--sub); gap:3px; font-size:12px }
-    nav span { padding:6px 17px; border-radius:18px }
-    nav [aria-current=page] { color:var(--ink) }
-    nav [aria-current=page] span { background:var(--accent) }
-    .panel,.welcome,.empty { background-color:white; border-radius:18px; padding:16px }
-    .panel,.empty { border:1px solid var(--line); box-shadow:0 3px 7px #21344a04 }
-    .panel.stack,.compact { gap:10px }
-    .welcome { padding:19px }
-    .welcome h2 { font-size:22px }
-    .welcome small { color:#d3e0f7 }
-    .welcome .athlete { width:40%; height:125px; bottom:auto; top:-5px }
-    .welcome .intro { padding-right:32%; min-height:75px }
-    .stats { grid-template-columns:repeat(4,minmax(0,1fr)); text-align:center; gap:0 }
-    .stats b { display:block; font-size:22px; font-variant-numeric:tabular-nums }
-    .stats small { font-size:12px }
-    .stats>div+div { border-left:1px solid var(--line) }
-    .welcome .stats { background:#101f39ed; border-radius:12px; padding:10px 0; margin:6px -6px -6px }
-    .welcome .stats>div+div { border-color:#ffffff24 }
-    .welcome .stats>div:last-child b { color:var(--accent) }
-    .segment { display:flex; background:#e4eaf3; padding:4px; border-radius:14px; gap:3px }
-    .segment button { flex:1; border-radius:11px; min-height:41px; color:#4c607b }
-    .segment [aria-pressed=true] { color:var(--ink); background:white; box-shadow:0 2px 5px #14254312 }
-    .entry+.entry { border-top:1px solid var(--line); padding-top:12px }
-    .entry { text-align:left; width:100% }
-    .time { font-weight:750; font-variant-numeric:tabular-nums; color:#284e83 }
-    .empty { padding:25px 12px; color:var(--sub); text-align:center }
-    .loading:before { display:inline-block; vertical-align:-2px; margin-right:8px; content:""; height:15px; width:15px;
-      border:2px solid #e5ebf4; border-top-color:#315582; border-radius:50%; animation:spin .8s linear infinite }
-    @keyframes spin { to { transform:rotate(360deg) } }
-    dialog { border:0; border-radius:24px 24px 0 0; padding:0; background:var(--paper); color:var(--ink);
-      width:min(100%,28rem); max-width:100%; margin:auto auto 0; max-height:90vh; max-height:90dvh; overscroll-behavior:contain }
-    dialog::backdrop { background:#0b162a83 }
-    body:has(dialog[open]) { overflow:hidden }
-    dialog .bar { padding:15px 17px; background:var(--paper); position:sticky; top:0; z-index:1 }
-    #sheet { padding:0 16px calc(22px + env(safe-area-inset-bottom)) }
-    #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(90px + env(safe-area-inset-bottom)); z-index:8;
-      border-radius:13px; max-width:90%; width:max-content; background:#0d1c35f5; color:white; padding:12px 17px; pointer-events:none }
-    #toast:empty { display:none }
-    @media(min-width:520px) {
-      #phone.login { margin:clamp(12px,4vh,50px) auto; min-height:0; border-radius:28px; overflow:hidden }
+    :root {
+      color-scheme: light;
+      --seed-h: 268;
+      --seed-tert-h: calc(var(--seed-h) + 62);
+      /* 对黄绿、青色所在的高亮区间压低明度，保持浅色模式的按钮文字对比度。 */
+      --hue-green: clamp(0, min(var(--seed-h) / 48, (225 - var(--seed-h)) / 45), 1);
+      --tert: var(--seed-tert-h);
+      --tert-green: clamp(0, min(var(--tert) / 48, (225 - var(--tert)) / 45), 1);
+      --md-sys-color-primary: hsl(var(--seed-h) 64% calc(42% - var(--hue-green) * 16%));
+      --md-sys-color-on-primary: hsl(var(--seed-h) 62% 99%);
+      --md-sys-color-primary-container: hsl(var(--seed-h) 88% 90%);
+      --md-sys-color-on-primary-container: hsl(var(--seed-h) 68% 18%);
+      --md-sys-color-secondary: hsl(var(--seed-h) 24% calc(39% - var(--hue-green) * 8%));
+      --md-sys-color-on-secondary: var(--md-sys-color-on-primary);
+      --md-sys-color-secondary-container: hsl(var(--seed-h) 44% 89%);
+      --md-sys-color-on-secondary-container: hsl(var(--seed-h) 36% 18%);
+      --md-sys-color-tertiary: hsl(var(--seed-tert-h) 68% calc(41% - var(--tert-green) * 16%));
+      --md-sys-color-on-tertiary: var(--md-sys-color-on-primary);
+      --md-sys-color-tertiary-container: hsl(var(--seed-tert-h) 90% 91%);
+      --md-sys-color-on-tertiary-container: hsl(var(--seed-tert-h) 72% 18%);
+
+      --md-sys-color-surface: hsl(var(--seed-h) 38% 98%);
+      --md-sys-color-surface-bright: hsl(var(--seed-h) 45% 99%);
+      --md-sys-color-surface-dim: hsl(var(--seed-h) 26% 90%);
+      --md-sys-color-surface-container-lowest: hsl(var(--seed-h) 42% 99.4%);
+      --md-sys-color-surface-container-low: hsl(var(--seed-h) 36% 96%);
+      --md-sys-color-surface-container: hsl(var(--seed-h) 32% 93%);
+      --md-sys-color-surface-container-high: hsl(var(--seed-h) 30% 90%);
+      --md-sys-color-surface-container-highest: hsl(var(--seed-h) 26% 86%);
+      --md-sys-color-on-surface: hsl(var(--seed-h) 22% 14%);
+      --md-sys-color-on-surface-variant: hsl(var(--seed-h) 14% 34%);
+      --md-sys-color-outline: hsl(var(--seed-h) 16% 48%);
+      --md-sys-color-outline-variant: hsl(var(--seed-h) 22% 82%);
+      --md-sys-color-inverse-surface: hsl(var(--seed-h) 20% 20%);
+      --md-sys-color-inverse-on-surface: hsl(var(--seed-h) 30% 96%);
+      --md-sys-color-inverse-primary: hsl(var(--seed-h) 86% 78%);
+      --md-sys-color-shadow: hsl(var(--seed-h) 40% 10%);
+      --md-sys-color-scrim: hsl(var(--seed-h) 35% 9% / .46);
+      --md-sys-color-surface-tint: var(--md-sys-color-primary);
+      --md-sys-color-surface-variant: var(--md-sys-color-surface-container-highest);
+      --md-sys-color-background: var(--md-sys-color-surface);
+      --md-sys-color-on-background: var(--md-sys-color-on-surface);
+
+      --md-sys-color-error: #ba1a1a;
+      --md-sys-color-on-error: #fff8f7;
+      --md-sys-color-error-container: #ffdad6;
+      --md-sys-color-on-error-container: #410002;
+      --md-sys-color-success: #146c39;
+      --md-sys-color-on-success: #f6fff8;
+      --md-sys-color-success-container: #d3f5de;
+      --md-sys-color-on-success-container: #0b4a25;
+      --md-sys-color-warning: #994506;
+      --md-sys-color-on-warning: #fff9ef;
+      --md-sys-color-warning-container: #fef3c7;
+      --md-sys-color-on-warning-container: #78350f;
+
+      --md-sys-shape-corner-none: 0px;
+      --md-sys-shape-corner-extra-small: 4px;
+      --md-sys-shape-corner-small: 8px;
+      --md-sys-shape-corner-medium: 12px;
+      --md-sys-shape-corner-large: 20px;
+      --md-sys-shape-corner-extra-large: 32px;
+      --md-sys-shape-corner-extra-extra-large: 48px;
+      --md-sys-shape-corner-full: 999px;
+
+      --md-font-brand: "Roboto Flex", "Segoe UI Variable Display", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      --md-font-plain: "Roboto Flex", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+      --md-sys-typescale-display-large: 400 57px/64px var(--md-font-brand);
+      --md-sys-typescale-display-large-emphasized: 700 57px/64px var(--md-font-brand);
+      --md-sys-typescale-display-medium: 400 45px/52px var(--md-font-brand);
+      --md-sys-typescale-display-medium-emphasized: 700 45px/52px var(--md-font-brand);
+      --md-sys-typescale-display-small: 400 36px/44px var(--md-font-brand);
+      --md-sys-typescale-display-small-emphasized: 700 36px/44px var(--md-font-brand);
+      --md-sys-typescale-headline-large: 400 32px/40px var(--md-font-brand);
+      --md-sys-typescale-headline-large-emphasized: 800 32px/40px var(--md-font-brand);
+      --md-sys-typescale-headline-medium: 400 28px/36px var(--md-font-brand);
+      --md-sys-typescale-headline-medium-emphasized: 800 28px/36px var(--md-font-brand);
+      --md-sys-typescale-headline-small: 400 24px/32px var(--md-font-brand);
+      --md-sys-typescale-headline-small-emphasized: 800 24px/32px var(--md-font-brand);
+      --md-sys-typescale-title-large: 400 22px/28px var(--md-font-brand);
+      --md-sys-typescale-title-large-emphasized: 800 22px/28px var(--md-font-brand);
+      --md-sys-typescale-title-medium: 500 16px/24px var(--md-font-brand);
+      --md-sys-typescale-title-medium-emphasized: 700 16px/24px var(--md-font-brand);
+      --md-sys-typescale-title-small: 500 14px/20px var(--md-font-brand);
+      --md-sys-typescale-title-small-emphasized: 700 14px/20px var(--md-font-brand);
+      --md-sys-typescale-body-large: 400 16px/24px var(--md-font-plain);
+      --md-sys-typescale-body-large-emphasized: 600 16px/24px var(--md-font-plain);
+      --md-sys-typescale-body-medium: 400 14px/20px var(--md-font-plain);
+      --md-sys-typescale-body-medium-emphasized: 600 14px/20px var(--md-font-plain);
+      --md-sys-typescale-body-small: 400 12px/16px var(--md-font-plain);
+      --md-sys-typescale-body-small-emphasized: 600 12px/16px var(--md-font-plain);
+      --md-sys-typescale-label-large: 500 14px/20px var(--md-font-plain);
+      --md-sys-typescale-label-large-emphasized: 700 14px/20px var(--md-font-plain);
+      --md-sys-typescale-label-medium: 500 12px/16px var(--md-font-plain);
+      --md-sys-typescale-label-medium-emphasized: 700 12px/16px var(--md-font-plain);
+      --md-sys-typescale-label-small: 500 11px/16px var(--md-font-plain);
+      --md-sys-typescale-label-small-emphasized: 800 11px/16px var(--md-font-plain);
+
+      --md-motion-spring-fast-spatial: cubic-bezier(.34, 1.56, .64, 1);
+      --md-motion-spring-default-spatial: cubic-bezier(.25, 1.22, .5, 1);
+      --md-motion-spring-slow-spatial: var(--md-motion-spring-default-spatial);
+      --md-motion-effects-fast: cubic-bezier(.2, 0, 0, 1);
+      --md-motion-effects-default: var(--md-motion-effects-fast);
+      --md-motion-effects-slow: var(--md-motion-effects-fast);
+      --md-duration-fast-spatial: 420ms;
+      --md-duration-default-spatial: 520ms;
+      --md-duration-slow-spatial: 720ms;
+      --md-duration-fast-effects: 160ms;
+      --md-duration-default-effects: 260ms;
+      --md-duration-slow-effects: 360ms;
+      --spatial-fast: var(--md-duration-fast-spatial) var(--md-motion-spring-fast-spatial);
+      --spatial: var(--md-duration-default-spatial) var(--md-motion-spring-default-spatial);
+      --effects-fast: var(--md-duration-fast-effects) var(--md-motion-effects-fast);
+      --effects: var(--md-duration-default-effects) var(--md-motion-effects-default);
+      --ink: var(--md-sys-color-on-surface);
+      --muted: var(--md-sys-color-on-surface-variant);
+      --line: var(--md-sys-color-outline-variant);
+      --panel: var(--md-sys-color-surface-container-lowest);
+      --soft-shadow: color-mix(in srgb, var(--md-sys-color-shadow) 14%, transparent);
+      --control-height: 40px;
     }
 
+    @supports (width: mod(3px, 2px)) {
+      :root { --tert: mod(var(--seed-tert-h), 360) }
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --md-sys-color-primary: hsl(var(--seed-h) 86% 78%);
+      --md-sys-color-on-primary: hsl(var(--seed-h) 64% 16%);
+      --md-sys-color-primary-container: hsl(var(--seed-h) 58% calc(32% - var(--hue-green) * 10%));
+      --md-sys-color-on-primary-container: hsl(var(--seed-h) 92% 92%);
+      --md-sys-color-secondary: hsl(var(--seed-h) 34% 76%);
+      --md-sys-color-on-secondary: hsl(var(--seed-h) 30% 18%);
+      --md-sys-color-secondary-container: hsl(var(--seed-h) 26% 26%);
+      --md-sys-color-on-secondary-container: hsl(var(--seed-h) 46% 90%);
+      --md-sys-color-tertiary: hsl(var(--seed-tert-h) 84% 78%);
+      --md-sys-color-on-tertiary: hsl(var(--seed-tert-h) 68% 16%);
+      --md-sys-color-tertiary-container: hsl(var(--seed-tert-h) 56% calc(32% - var(--tert-green) * 10%));
+      --md-sys-color-on-tertiary-container: hsl(var(--seed-tert-h) 92% 92%);
+      --md-sys-color-surface: hsl(var(--seed-h) 22% 9%);
+      --md-sys-color-surface-dim: hsl(var(--seed-h) 22% 7%);
+      --md-sys-color-surface-bright: hsl(var(--seed-h) 18% 26%);
+      --md-sys-color-surface-container-lowest: hsl(var(--seed-h) 24% 6%);
+      --md-sys-color-surface-container-low: hsl(var(--seed-h) 20% 12%);
+      --md-sys-color-surface-container: hsl(var(--seed-h) 19% 15%);
+      --md-sys-color-surface-container-high: hsl(var(--seed-h) 18% 19%);
+      --md-sys-color-surface-container-highest: hsl(var(--seed-h) 17% 24%);
+      --md-sys-color-on-surface: hsl(var(--seed-h) 20% 91%);
+      --md-sys-color-on-surface-variant: hsl(var(--seed-h) 14% 75%);
+      --md-sys-color-outline: hsl(var(--seed-h) 12% 58%);
+      --md-sys-color-outline-variant: hsl(var(--seed-h) 16% 29%);
+      --md-sys-color-inverse-surface: hsl(var(--seed-h) 24% 90%);
+      --md-sys-color-inverse-on-surface: hsl(var(--seed-h) 20% 18%);
+      --md-sys-color-inverse-primary: hsl(var(--seed-h) 64% 28%);
+      --md-sys-color-error: #ffb4ab;
+      --md-sys-color-on-error: #690005;
+      --md-sys-color-error-container: #840b10;
+      --md-sys-color-on-error-container: #ffdad6;
+      --md-sys-color-success: #8ad9a7;
+      --md-sys-color-on-success: #00391c;
+      --md-sys-color-success-container: #124c2f;
+      --md-sys-color-on-success-container: #d3f5de;
+      --md-sys-color-warning: #ffc179;
+      --md-sys-color-on-warning: #482800;
+      --md-sys-color-warning-container: #633800;
+      --md-sys-color-on-warning-container: #ffe4bb;
+      --panel: var(--md-sys-color-surface-container);
+    }
+
+    /* 对应 m3Spring 的六组阻尼比和刚度，按响应函数等时间采样。 */
+    @supports (transition-timing-function: linear(0, 1)) {
+      :root {
+        --md-motion-spring-fast-spatial: linear(0, 0.0591, 0.2003, 0.3787, 0.5613, 0.7265, 0.8624, 0.9645, 1.0338, 1.0745, 1.0924, 1.0937, 1.0842, 1.0689, 1.0515, 1.0347, 1.0201, 1.0086, 1.0002, 0.9949, 0.992, 0.991, 0.9914, 0.9926, 0.9942, 0.9958, 0.9973, 0.9986, 0.9996, 1.0002, 1.0006, 1.0008, 1);
+        --md-motion-spring-default-spatial: linear(0, 0.0423, 0.1426, 0.2699, 0.4036, 0.5307, 0.6439, 0.7399, 0.818, 0.8793, 0.9256, 0.9593, 0.9828, 0.9983, 1.0078, 1.0129, 1.0149, 1.015, 1.0139, 1.0121, 1.0101, 1.0081, 1.0063, 1.0047, 1.0034, 1.0023, 1.0015, 1.0009, 1.0004, 1.0001, 0.9999, 0.9998, 1);
+        --md-motion-spring-slow-spatial: linear(0, 0.0427, 0.1436, 0.2717, 0.406, 0.5334, 0.6467, 0.7426, 0.8205, 0.8814, 0.9274, 0.9607, 0.9838, 0.999, 1.0082, 1.0131, 1.015, 1.015, 1.0138, 1.012, 1.0099, 1.0079, 1.0061, 1.0045, 1.0032, 1.0022, 1.0014, 1.0008, 1.0004, 1.0001, 0.9999, 0.9998, 1);
+        --md-motion-effects-fast: linear(0, 0.0388, 0.1273, 0.2366, 0.3492, 0.4558, 0.5517, 0.635, 0.7056, 0.7645, 0.8128, 0.8521, 0.8837, 0.9089, 0.929, 0.9448, 0.9572, 0.9669, 0.9745, 0.9804, 0.9849, 0.9885, 0.9912, 0.9933, 0.9949, 0.9961, 0.997, 0.9977, 0.9983, 0.9987, 0.999, 0.9993, 1);
+        --md-motion-effects-default: linear(0, 0.0427, 0.1386, 0.255, 0.3732, 0.4831, 0.5803, 0.6633, 0.7326, 0.7894, 0.8352, 0.8718, 0.9008, 0.9236, 0.9414, 0.9551, 0.9658, 0.974, 0.9803, 0.9851, 0.9887, 0.9915, 0.9936, 0.9952, 0.9964, 0.9973, 0.998, 0.9985, 0.9989, 0.9992, 0.9994, 0.9995, 1);
+        --md-motion-effects-slow: linear(0, 0.0411, 0.134, 0.2475, 0.3635, 0.4722, 0.5689, 0.6521, 0.7219, 0.7796, 0.8264, 0.8641, 0.8942, 0.9179, 0.9366, 0.9512, 0.9625, 0.9713, 0.9781, 0.9833, 0.9873, 0.9904, 0.9927, 0.9945, 0.9958, 0.9969, 0.9976, 0.9982, 0.9987, 0.999, 0.9992, 0.9994, 1);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        transition-delay: 0s !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* 教练端沿用 PC 端令牌，页面与全部组件无需 CDN 样式即可直开。 */
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
+    body,h1,h2,h3,p,form { margin:0 }
+    body {
+      color:var(--ink); background:radial-gradient(ellipse at 25% 0, var(--md-sys-color-primary-container), transparent 65%), var(--md-sys-color-surface-container);
+      min-height:100vh; min-height:100dvh; display:flow-root; background-repeat:no-repeat;
+      font:var(--md-sys-typescale-body-medium); overflow-wrap:anywhere;
+    }
+    h1 { font:var(--md-sys-typescale-title-large-emphasized) }
+    h2 { font:var(--md-sys-typescale-title-medium-emphasized); font-size:18px }
+    h3 { font:var(--md-sys-typescale-title-medium-emphasized) }
+    small,.muted { color:var(--muted); font:var(--md-sys-typescale-body-small); font-size:13px; line-height:1.5 }
+    button,input,select,textarea { font:inherit; color:inherit; min-width:0; margin:0 }
+    button,summary { cursor:pointer; touch-action:manipulation; min-height:48px }
+    button {
+      border:0; background:none; padding:0; font:var(--md-sys-typescale-label-large-emphasized);
+      transition:transform var(--spatial-fast), border-radius var(--spatial-fast), background-color var(--effects-fast), color var(--effects-fast);
+    }
+    button:enabled:active { transform:scale(.96); border-radius:12px }
+    button:disabled { opacity:.55; cursor:default }
+    :focus-visible { outline:3px solid var(--md-sys-color-primary); outline-offset:2px }
+    input,select,textarea {
+      border:1px solid var(--line); border-radius:16px; background:var(--md-sys-color-surface-container-low);
+      padding:12px; width:100%; max-width:100%; min-height:52px; font:var(--md-sys-typescale-body-large);
+      display:block; appearance:auto; transition:border-color var(--effects-fast), background-color var(--effects-fast);
+    }
+    input::placeholder,textarea::placeholder { color:var(--muted); font-size:14px; opacity:1 }
+    input:focus,textarea:focus,select:focus { border-color:var(--md-sys-color-primary); outline:2px solid var(--md-sys-color-primary); outline-offset:0 }
+    textarea { resize:vertical }
+    label { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font-weight:600; min-width:0 }
+    svg { display:block; flex:none }
+    .icon { width:22px; height:22px; flex:none }
+    .row,.between,.center,.primary,.soft,.brand,.badge,.tools,.palette { display:flex; align-items:center; gap:9px }
+    .row,.row > *,.between > * { min-width:0 }
+    .between { justify-content:space-between }
+    .center,.primary,.soft { justify-content:center }
+    .stack,form { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+    .pair,.stats,.demo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .stats { grid-template-columns:repeat(4,minmax(0,1fr)); gap:0 }
+    .stats { text-align:center; padding:14px 0; background:var(--md-sys-color-surface-container-low); border-radius:20px }
+    .stats b { display:block; font:var(--md-sys-typescale-title-large-emphasized); font-variant-numeric:tabular-nums }
+    .accent,.time { color:var(--md-sys-color-primary) }
+    .primary,.soft { background:var(--md-sys-color-primary); color:var(--md-sys-color-on-primary); min-height:52px;
+      padding:10px 16px; border-radius:28px; font:var(--md-sys-typescale-title-medium-emphasized) }
+    .primary:enabled:hover { background-color:color-mix(in srgb,var(--md-sys-color-primary) 91%,var(--ink)) }
+    .soft { background:var(--md-sys-color-primary-container); color:var(--md-sys-color-on-primary-container);
+      min-height:48px; font:var(--md-sys-typescale-label-large-emphasized); padding:8px 14px; flex:none }
+    .danger { color:var(--md-sys-color-on-error-container); background:var(--md-sys-color-error-container);
+      display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 14px; border-radius:28px }
+
+    /* 共用等弧长轮廓。空间属性可回弹，颜色与透明度只用 Effects。 */
+    .shape-badge,.poly-button { position:relative; display:inline-grid; place-items:center; width:48px; height:48px;
+      flex:none; border-radius:50%; color:var(--md-sys-color-on-primary-container); fill:var(--md-sys-color-primary-container);
+      transition:transform var(--spatial-fast), color var(--effects-fast), fill var(--effects-fast) }
+    .shape-bg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+    .shape-bg path { transition:d var(--spatial-fast) }
+    .shape-content { position:relative; display:grid; place-items:center; font:var(--md-sys-typescale-title-medium-emphasized) }
+    .poly-button { fill:var(--md-sys-color-surface-container-high); color:var(--ink) }
+    .poly-button .shape-bg { inset:3px; width:42px; height:42px; stroke:color-mix(in srgb,currentColor 10%,transparent); stroke-width:1.5 }
+    .poly-button[data-do=palette],.tertiary { fill:var(--md-sys-color-tertiary-container); color:var(--md-sys-color-on-tertiary-container) }
+    .brand .shape-badge,.poly-button[aria-pressed=true],.demo [aria-pressed=true] .shape-badge { fill:var(--md-sys-color-primary); color:var(--md-sys-color-on-primary) }
+    .poly-button[aria-pressed=true] .shape-bg path { d:var(--shape-Sunny) }
+    .poly-button[data-do=palette][aria-pressed=true] .shape-bg path { d:var(--shape-Clover4Leaf) }
+    @media (hover:hover) {
+      .poly-button:enabled:hover { transform:scale(1.06) }
+      .poly-button:enabled:hover .shape-bg path { d:var(--shape-SoftBurst) }
+      .demo button:hover .shape-badge { transform:rotate(-10deg) scale(1.08) }
+      .palette button:hover { transform:scale(1.1) }
+    }
+    .poly-button:enabled:active { transform:scale(.92) }
+    .poly-button:enabled:active .shape-bg path { d:var(--shape-Square) }
+    .connected { display:flex; gap:2px }
+    .connected button { flex:1; padding:8px 3px; border-radius:8px; background:var(--md-sys-color-secondary-container); color:var(--md-sys-color-on-secondary-container) }
+    .connected button:first-child { border-start-start-radius:28px; border-end-start-radius:28px }
+    .connected button:last-child { border-start-end-radius:28px; border-end-end-radius:28px }
+    .connected button[aria-pressed=true] { border-radius:28px; background:var(--md-sys-color-primary); color:var(--md-sys-color-on-primary) }
+    .connected button:enabled:active { transform:scale(.96); border-radius:12px }
+    .indicator { display:inline-grid; place-items:center; width:24px; height:24px; color:inherit }
+    .indicator.contained { width:48px; height:48px; border-radius:50%; background:var(--md-sys-color-primary-container); color:var(--md-sys-color-on-primary-container) }
+    .indicator svg { width:100%; fill:currentColor; animation:rotate-shape 4.5s linear infinite }
+    .contained svg { width:68% }
+    .indicator path { animation:morph 4.55s var(--md-motion-spring-default-spatial) infinite }
+    @keyframes rotate-shape { to { transform:rotate(1turn) } }
+    @keyframes morph {
+      0%,100% { d:var(--shape-SoftBurst) } 14.3% { d:var(--shape-Cookie9Sided) }
+      28.6% { d:var(--shape-Pentagon) } 42.9% { d:var(--shape-Pill) }
+      57.1% { d:var(--shape-Sunny) } 71.4% { d:var(--shape-Cookie4Sided) } 85.7% { d:var(--shape-Oval) }
+    }
+    .wavy { width:100%; height:16px }
+    .wavy path { animation:wave 1.6s linear infinite }
+    @keyframes wave { to { transform:translateX(-28px) } }
+
+    #phone { position:relative; max-width:28rem; margin:auto; min-height:100vh; min-height:100dvh; background:var(--md-sys-color-surface-container-low) }
+    #phone.login { background:var(--md-sys-color-surface-container-lowest) }
+    .hero {
+      --violet:hsl(var(--seed-h) 75% 52%);
+      --lilac:hsl(var(--seed-h) 90% 75%);
+      --rose:hsl(var(--seed-tert-h) 96% 74%);
+      --mint:hsl(calc(var(--seed-h) - 101) 74% 71%);
+      --gold:hsl(calc(var(--seed-h) + 140) 100% 70%);
+      --night:hsl(var(--seed-h) 52% 16%);
+      --chalk:hsl(var(--seed-h) 50% 98%);
+      --skin:#ffb080;
+      --skin-shadow:#e77852;
+      position:relative; isolation:isolate; overflow:hidden; color:var(--md-sys-color-on-primary-container);
+      padding:calc(12px + env(safe-area-inset-top)) 18px 32px;
+      background:linear-gradient(90deg,var(--md-sys-color-primary-container) 10%,transparent 66%),
+        radial-gradient(ellipse at 98% 28%,hsl(var(--seed-h) 100% 68% / .42),transparent 63%),
+        radial-gradient(ellipse at 10% 100%,hsl(var(--seed-tert-h) 100% 70% / .52),transparent 59%),
+        var(--md-sys-color-primary-container);
+    }
+    .brand { gap:7px; font:var(--md-sys-typescale-label-small-emphasized); letter-spacing:.14em }
+    .brand .shape-badge { width:40px; height:40px }
+    .brand .icon,header .shape-badge .icon { transform:rotate(-35deg); stroke-width:2.6 }
+    .hero-copy { min-height:clamp(145px,40vw,180px); display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:10px }
+    .hero h1 { font:var(--md-sys-typescale-display-small-emphasized); font-size:clamp(25px,7.6vw,34px); line-height:1.2; margin-left:4px }
+    .brand small { display:block; font:var(--md-sys-typescale-label-medium-emphasized); letter-spacing:0; color:inherit }
+    .hero h1 span { display:block; font:var(--md-sys-typescale-body-medium-emphasized); margin-top:6px }
+    .runner { position:absolute; z-index:-1; width:50%; right:0; bottom:18px; overflow:visible }
+    .sun { transform-origin:center; transform-box:fill-box; animation:drift 5s ease-in-out infinite alternate }
+    @keyframes drift { to { translate:0 -9px; rotate:10deg } }
+    .tools { gap:2px; flex:none }
+    .hero .tools { justify-content:space-between }
+    .palette { gap:0; justify-content:space-between }
+    .hero .palette { background:color-mix(in srgb,var(--md-sys-color-surface) 82%,transparent); border-radius:28px; padding-inline:2px }
+    .palette button { display:grid; place-items:center; width:48px; height:48px; border-radius:50% }
+    .palette button::before,.palette svg { grid-area:1/1; border-radius:50% }
+    .palette button::before { content:''; width:22px; aspect-ratio:1; background:hsl(var(--hue) 78% 54%);
+      transition:border-radius var(--spatial-fast), outline-color var(--effects-fast) }
+    .palette button[aria-pressed=true]::before { background:var(--md-sys-color-primary); outline:2px solid var(--md-sys-color-primary); outline-offset:2px }
+    .palette button:active::before { border-radius:6px }
+    .palette svg { width:16px; color:var(--md-sys-color-on-primary); stroke-width:3 }
+    .palette [aria-pressed=false] svg { visibility:hidden }
+    #theme-hue { accent-color:var(--md-sys-color-primary); padding:0; border:0; background:none; cursor:pointer }
+    .auth { padding:22px 20px calc(14px + env(safe-area-inset-bottom)); position:relative; margin-top:-28px;
+      background:var(--md-sys-color-surface-container-lowest); border-radius:28px 28px 0 0 }
+    .auth h2 { margin-bottom:16px; font:var(--md-sys-typescale-title-large-emphasized) }
+    .field { position:relative }
+    .field > .icon { position:absolute; top:15px; left:14px; color:var(--muted); width:19px }
+    .field input { padding-left:43px }
+    .field input[name=password] { padding-right:52px }
+    .field button { position:absolute; inset:2px 2px auto auto; width:48px; display:grid; place-items:center; color:var(--muted) }
+    .auth .primary { margin-top:4px }
+    .divider { display:flex; align-items:center; gap:12px; font-weight:600; margin:22px 0 14px; color:var(--muted); font-size:13px }
+    .divider:before,.divider:after { content:""; height:1px; flex:1; background:var(--line) }
+    .demo button { padding:12px 4px; background:var(--md-sys-color-surface-container-low); border-radius:20px;
+      display:flex; justify-content:center; align-items:center; gap:6px; text-align:left }
+    .demo button:hover { background:var(--md-sys-color-surface-container) }
+    .demo button[aria-pressed=true] { background:var(--md-sys-color-primary-container); color:var(--md-sys-color-on-primary-container);
+      box-shadow:inset 0 0 0 2px var(--md-sys-color-primary) }
+    .demo small { display:block; font:var(--md-sys-typescale-body-small) }
+    .demo button[aria-pressed=true] small { color:inherit }
+    details { margin-top:20px; border-top:1px solid var(--line) }
+    summary { list-style:none; padding:15px 0; color:var(--muted); font-size:13px }
+    summary::-webkit-details-marker { display:none }
+    summary > .arrow { transition:transform var(--spatial-fast) }
+    details[open] summary .arrow { transform:rotate(90deg) }
+
+    header { padding:calc(10px + env(safe-area-inset-top)) 14px 10px }
+    header .shape-badge { width:38px; height:38px }
+    header .shape-content { font-size:14px }
+    main { padding:4px 16px calc(98px + env(safe-area-inset-bottom)) }
+    nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,28rem); z-index:3;
+      padding:8px 8px calc(8px + env(safe-area-inset-bottom)); display:flex;
+      background:color-mix(in srgb,var(--md-sys-color-surface-container) 90%,transparent);
+      -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); border-top:1px solid var(--line) }
+    nav button { display:grid; justify-items:center; gap:4px; flex:1; font:var(--md-sys-typescale-label-medium-emphasized); color:var(--muted) }
+    nav span { padding:6px 19px; border-radius:999px }
+    nav [aria-current=page] { color:var(--ink) }
+    nav [aria-current=page] span { background:var(--md-sys-color-primary-container); color:var(--md-sys-color-on-primary-container); animation:pop var(--spatial-fast) }
+    @keyframes pop { from { transform:scale(.6) } }
+    .panel { background:var(--panel); padding:16px; border-radius:24px }
+    .panel.stack { gap:10px }
+    main h2.heading { margin-top:4px }
+    .welcome { padding:18px; border-radius:28px; color:var(--md-sys-color-on-primary-container);
+      background:linear-gradient(115deg,var(--md-sys-color-primary-container) 40%,var(--md-sys-color-tertiary-container)) }
+    .welcome small { color:inherit }
+    .welcome h2,.welcome .shape-content { font:var(--md-sys-typescale-title-large-emphasized) }
+    .welcome .shape-badge { width:54px; height:54px; fill:var(--md-sys-color-primary); color:var(--md-sys-color-on-primary) }
+    .welcome .rating { fill:var(--md-sys-color-warning-container); color:var(--md-sys-color-on-warning-container) }
+    .rating .shape-content { font:var(--md-sys-typescale-label-large-emphasized) }
+    .welcome .stats { color:var(--ink); background:var(--panel); margin-inline:-4px }
+    .welcome .stats div:last-child { color:var(--md-sys-color-primary) }
+    .stats small { font:var(--md-sys-typescale-label-medium) }
+    .stats > div+div { border-left:1px solid var(--line) }
+    .tag { display:inline-flex; padding:4px 10px; font:var(--md-sys-typescale-label-medium-emphasized);
+      color:var(--md-sys-color-on-primary-container); background:var(--md-sys-color-primary-container); border-radius:999px; flex:none; max-width:100% }
+    .gold { color:var(--md-sys-color-on-warning-container); background:var(--md-sys-color-warning-container) }
+    .gray { color:var(--ink); background:var(--md-sys-color-surface-container-high) }
+    .good { color:var(--md-sys-color-on-success-container); background:var(--md-sys-color-success-container) }
+    .error { padding:10px 12px; border-radius:14px; color:var(--md-sys-color-on-error-container); background:var(--md-sys-color-error-container) }
+    .error:empty,#toast:empty { display:none }
+    .copy { white-space:pre-wrap; line-height:1.8 }
+    .entry { text-align:left; width:100% }
+    .entry+.entry { padding-top:12px; border-top:1px solid var(--line) }
+    .compact { gap:10px }
+    .time { font:var(--md-sys-typescale-title-small-emphasized); font-variant-numeric:tabular-nums }
+    .actions { display:flex; flex-wrap:wrap; gap:8px }
+    .actions button { flex:1 0 auto; max-width:100% }
+    .student { width:100%; text-align:left }
+    .student:active .shape-bg path { d:var(--shape-Circle) }
+    .wrap { flex-wrap:wrap }
+    .meter { display:grid; gap:4px }
+    select { font-size:14px }
+    .filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:8px; align-items:center }
+    .filters select { padding-inline:8px }
+    .empty { text-align:center; color:var(--muted); padding:25px 9px }
+    .empty button { margin:12px auto 0 }
+    dialog { position:fixed; width:min(100%,28rem); max-width:100%; margin:auto auto 0; max-height:88vh; max-height:88dvh;
+      background:var(--md-sys-color-surface-container-low); color:var(--ink); padding:0 16px calc(22px + env(safe-area-inset-bottom));
+      border:0; border-radius:28px 28px 0 0; overflow:auto; overscroll-behavior:contain; scroll-padding-top:72px }
+    dialog[open] { animation:slide var(--spatial) }
+    @keyframes slide { from { transform:translateY(100%) } }
+    dialog::backdrop { background:var(--md-sys-color-scrim); backdrop-filter:blur(5px) }
+    dialog .bar { position:sticky; top:0; z-index:1; padding-block:10px; background:var(--md-sys-color-surface-container-low) }
+    dialog :is(input,select,textarea) { background:var(--panel) }
+    body:has(dialog[open]) { overflow:hidden }
+    #toast { position:fixed; z-index:10; top:calc(24px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+      width:max-content; max-width:min(92%,25rem); padding:12px 18px; border-radius:16px; background:var(--md-sys-color-inverse-surface);
+      color:var(--md-sys-color-inverse-on-surface); box-shadow:0 4px 20px var(--soft-shadow); pointer-events:none; text-align:center }
+    @media(min-width:480px) {
+      #phone { box-shadow:0 14px 60px var(--soft-shadow) }
+      #phone.login { margin:24px auto; min-height:0; border-radius:32px; overflow:hidden }
+      dialog { margin:auto; border-radius:28px }
+      dialog[open] { animation:pop var(--spatial) }
+    }
     @media(max-width:374px) {
-      main,.login-body,#sheet { padding-inline:12px }
-      .demo { padding:11px 4px; gap:5px }
-      .demo svg { width:32px }
-      .hero { padding-left:15px }
-      .panel { padding:13px }
-      .segment button { font-size:13px }
+      .platform-mobile :is(.hero,.auth,main,header,dialog) { padding-inline:10px }
+      .connected button { font-size:12px }
+      .demo { gap:6px }
+      .demo .shape-badge { width:38px; height:38px }
+      .brand { letter-spacing:.04em; font-size:10px }
+      .hero h1 span { font-size:12px }
+      .panel,.welcome { padding:13px }
+      .tag { padding:4px 6px }
+      .filters { grid-template-columns:minmax(0,1fr) }
     }
   </style>
+  <script>
+    'use strict';
+    // 首帧绘制前同步 PC 主题。存储被禁用或缓存无效时仍可在内存中换肤。
+    const THEME_KEY = 'fitness-center-theme';
+    const PRESETS = [
+      { hue:268, name:'紫罗兰' }, { hue:156, name:'活力翡翠' }, { hue:14, name:'炽烈珊瑚' },
+      { hue:216, name:'深海钴蓝' }, { hue:36, name:'暖阳琥珀' }
+    ];
+    let seedHue, dark;
+    function applyTheme(hue, night) {
+      seedHue = Number.isFinite(hue) ? Math.min(359, Math.max(0, Math.round(hue))) : PRESETS[0].hue;
+      dark = night === true;
+      const root = document.documentElement;
+      root.style.setProperty('--seed-h', String(seedHue));
+      root.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--md-sys-color-surface').trim();
+      try { localStorage.setItem(THEME_KEY, JSON.stringify({seedHue, dark})); } catch { /* 仅本次有效 */ }
+    }
+    let savedTheme;
+    try { savedTheme = JSON.parse(localStorage.getItem(THEME_KEY)); } catch { /* 使用默认值 */ }
+    applyTheme(savedTheme?.seedHue, savedTheme?.dark);
+  </script>
 </head>
 <body>
   <div id="phone" class="max-w-md mx-auto"></div>
   <dialog id="modal" aria-labelledby="sheetTitle">
-    <div class="bar between"><h2 id="sheetTitle"></h2><button class="round" data-do="close" aria-label="关闭"></button></div>
+    <div class="bar between"><h2 id="sheetTitle"></h2></div>
     <div id="sheet" class="stack"></div>
   </dialog>
   <div id="toast" role="status"></div>
-  <template id="runner">
-    <svg class="athlete" viewBox="0 0 260 228" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-      <defs>
-        <linearGradient id="sun" x2=".6" y2="1"><stop stop-color="#ffc55d"/><stop offset="1" stop-color="#fa6a1e"/></linearGradient>
-        <linearGradient id="vest" x2=".4" y2="1"><stop stop-color="#ffdf86"/><stop offset=".5" stop-color="#ffa526"/><stop offset="1" stop-color="#f66517"/></linearGradient>
-      </defs>
-      <path fill="#385789" d="M61 228 199 0h14L75 228zm35 0L234 0h4L100 228z"/>
-      <circle cx="163" cy="124" r="87" fill="url(#sun)"/>
-      <path fill="#ffda82" d="m144 65 116-13v7zm39 12 77-7v4zM12 159l132-15-31 9z"/>
-      <path fill="#142543" d="m175 110 85-9v16zm-45 55 130-14v7zM38 195l222-23v55H69z"/>
-      <!-- 矢量短跑运动员，随画布等比缩放 -->
-      <path fill="#b85532" d="m170 73 36 8 37 24q8 6 0 15l-26 37-8-5 12-39-40-5-21-14z"/>
-      <path fill="#f79c60" d="m183 78 23 3 37 24q7 6 1 13l-21 28 11-34-32-14z"/>
-      <path fill="#0d1930" d="m149 144 47 20-14 33 64 31H112l-36-24-55 24H0l43-47q16-16 42-14l39 1z"/>
-      <path fill="#304c76" d="m73 169 60 6 16 21-69-19-39 13q11-17 32-21m91 16 16-1 40 44h-20z"/>
-      <path fill="#ed894e" d="m113 39 33 1 3 23 18 13-29 28-6-21-11 1-5-12-7-2 4-14z"/>
-      <path fill="#a84c32" d="m121 84 14-13 3-12 10-1 3 8-8 9-8 16-3-9z"/>
-      <path fill="#101c34" d="M111 50q-9-3-11-16l11 3-4-10 13 4q22-17 36 5 7 12-6 29l-7-7q0-7-6-5l-5 9-5-14-14 7z"/>
-      <path fill="#365079" d="m109 36 14 1 12-9 16 9-13-2-15 8z"/>
-      <path fill="#fff0ce" d="m111 48 40-11-1 5-38 10z"/>
-      <path fill="#211e32" d="m113 58 8-3-3 4-5 1zm4 16 6-2-5 4z"/>
-      <path fill="url(#vest)" d="m150 64 22 6q19-2 37 33l-11 7-9 26 11 33-38 9-43-9 21-30-8-36 3-17z"/>
-      <path fill="#172642" d="M181 77q10 23-3 35l-23 18 26-5-19 19 26-6 8 26-51 8 52-3 5-7-11-24 9-24 13-9q-15-24-32-28"/>
-      <path fill="#f2975a" d="M164 82q-16-6-26 16l-23 33-35-17-7-12-15-3-7 7 8 12 15 5q33 39 50 36l45-41q16-30-5-36"/>
-      <path fill="#b84f2d" d="m77 124 41 21 21-25 16-6q17-8 16-25 10 18-4 33l-42 39q-19 0-48-37"/>
-      <path fill="#ffd49b" d="m142 95 10-12q15-8 20 11l-14-5-19 21-23 24 17-25zm-67 20 27 11-19-4z"/>
-      <path fill="#182d50" d="m72 124 7-13 10 5-8 15z"/>
-      <path stroke="#fff0d4" stroke-width="2" d="m83 115-7 12m72-49q28-14 32 14"/>
-      <path fill="#ffbc44" d="m3 181 90-11-14 7zM191 190l69-10v5z"/>
-    </svg>
-  </template>
   <script>
     'use strict';
     const $ = selector => document.querySelector(selector);
@@ -194,6 +475,11 @@
     const DEFAULT_BASE = 'http://localhost:8080/api/v1';
     const BASE_KEY = 'fitness_coach_h5_api_base', TOKEN_KEY = 'fitness_coach_h5_token';
     const paths = {
+      dumbbell:'M2 10v4M6 7v10M18 7v10M22 10v4M6 12h12',
+      moon:'M20.8 13.1A9 9 0 0 1 10.9 3.2 9 9 0 1 0 20.8 13.1Z',
+      sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+      check:'M4 12l5 5L20 6',
+      palette:'M12 3a9 9 0 0 0 0 18c5 0-2-6 5-6 7 0 4-12-5-12ZM7 12h.5M10 8h.5M15 8h.5M17 11h.5',
       today:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
       calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M8 3v4m8-4v4M3 10h18M8 15h2m4 0h2',
       students:'M15 21v-2a6 5 0 0 0-12 0v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8m7 1a4 4 0 0 1 0 7m1 4q4 1 4 6',
@@ -201,7 +487,7 @@
       lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
       eye:'M2 12Q12-3 22 12 12 27 2 12M12 9a3 3 0 1 0 .01 0',
       hide:'M3 3l18 18M9 5q8-2 13 7l-3 4M6 7l-4 5q5 9 14 6',
-      reset:'M20 5v6h-6m6 0a8 8 0 1 0-2 7',
+      refresh:'M20 5v6h-6m6 0a8 8 0 1 0-2 7',
       next:'m9 6 6 6-6 6', arrow:'M3 12h17m-7-7 7 7-7 7', close:'m6 6 12 12M6 18 18 6',
       tune:'M3 7h4m4 0h10M3 17h10m4 0h4M9 5a2 2 0 1 0 .01 0M15 15a2 2 0 1 0 .01 0',
       search:'M10 3a7 7 0 1 0 .01 0m5 12 6 6'
@@ -210,7 +496,249 @@
       return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
     }
-    $('.bar button').innerHTML = icon('close');
+    const M3Shapes = (() => {
+      /** 统一使用顺时针轮廓和 100 × 100 视区。相同索引对应相同弧长比例。 */
+      const COUNT = 96
+      const TAU = 2 * Math.PI
+      const mix = (a, b, t) =>
+        [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+
+      function polar(count, radius, phase = 0) {
+        return Array.from({ length: count }, (_, i) => {
+          const angle = TAU * i / count + phase
+          return [50 + radius(i) * Math.sin(angle), 50 - radius(i) * Math.cos(angle)]
+        })
+      }
+
+      /** 二次贝塞尔切角后保留相邻切点间的直边。 */
+      function polygon(vertices, rounding = .2) {
+        const dense = []
+        const n = vertices.length
+        vertices.forEach((v, i) => {
+          const a = mix(v, vertices[(i + n - 1) % n], rounding)
+          const b = mix(v, vertices[(i + 1) % n], rounding)
+          for (let step = 0; step <= 16; step++) {
+            const t = step / 16
+            dense.push(mix(mix(a, v, t), mix(v, b, t), t))
+          }
+        })
+        return dense
+      }
+
+      function burst(n, inner, rounding, phase = 0) {
+        return polygon(polar(2 * n, i => i % 2 ? inner : 50, phase), rounding)
+      }
+
+      function lobes(n, depth, phase = 0) {
+        return polar(576, i => 50 - depth * (1 - Math.cos(n * TAU * i / 576)), phase)
+      }
+
+      function capsule() {
+        return Array.from({ length: 130 }, (_, i) => {
+          const angle = (i % 65) * Math.PI / 64 + (i < 65 ? 0 : Math.PI)
+          return [(i < 65 ? 69 : 31) + 31 * Math.sin(angle), 50 - 31 * Math.cos(angle)]
+        })
+      }
+
+      const box = [[0,0], [100,0], [100,100], [0,100]]
+      const presets = {
+        Circle: () => polar(576, () => 50),
+        Square: () => polygon(box, .16),
+        Squircle: () => polygon(box, .38),
+        Arch: () => polygon([[0,50], [13,13], [50,0], [87,13], [100,50], [100,100], [0,100]], .3),
+        Oval: () => polar(576, () => 50).map(([x,y]) => [x, 50 + (y - 50) * .71]),
+        Pill: capsule,
+        Pentagon: () => polygon(polar(5, () => 50), .24),
+        Gem: () => polygon([[25,0], [75,0], [100,35], [50,100], [0,35]], .15),
+        Cookie4Sided: () => burst(4, 31, .46, Math.PI / 4),
+        Cookie6Sided: () => burst(6, 36, .46),
+        Cookie9Sided: () => burst(9, 39, .45),
+        Clover4Leaf: () => lobes(4, 9, Math.PI / 4),
+        Flower: () => lobes(8, 8, Math.PI / 8),
+        Sunny: () => burst(8, 35, .32),
+        SoftBurst: () => burst(10, 34, .42),
+      }
+
+      /** 等比归一化，再以十二点方向为共同锚点，避免形变期间轮廓扭转。 */
+      function resample(points) {
+        const xs = points.map(p => p[0])
+        const ys = points.map(p => p[1])
+        const left = Math.min(...xs), top = Math.min(...ys)
+        const width = Math.max(...xs) - left, height = Math.max(...ys) - top
+        const scale = 96 / Math.max(width, height)
+        const dense = points.map(([x,y]) => [
+          50 + (x - left - width / 2) * scale, 50 + (y - top - height / 2) * scale,
+        ])
+        const lengths = [0]
+        let anchor = 0
+        dense.forEach((a, i) => {
+          const b = dense[(i + 1) % dense.length]
+          const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+          if (a[0] <= 50 && b[0] > 50 && a[1] < 50) {
+            anchor = lengths[i] + length * (50 - a[0]) / (b[0] - a[0])
+          }
+          lengths.push(lengths[i] + length)
+        })
+        const total = lengths[dense.length]
+        let j = 0
+        return Array.from({ length: COUNT }, (_, i) => {
+          const distance = (anchor + total * i / COUNT) % total
+          if (distance < lengths[j]) j = 0
+          while (lengths[j + 1] < distance) j++
+          return mix(dense[j], dense[(j + 1) % dense.length], (distance - lengths[j]) / (lengths[j + 1] - lengths[j] || 1))
+        })
+      }
+
+      const coord = ([x,y]) => x.toFixed(2) + ' ' + y.toFixed(2)
+      function toPath(points) {
+        let d = 'M' + coord(mix(points[COUNT - 1], points[0], .5))
+        for (let i = 0; i < COUNT; i++) {
+          d += 'Q' + coord(points[i]) + ' ' + coord(mix(points[i], points[(i + 1) % COUNT], .5))
+        }
+        return d + 'Z'
+      }
+
+      const paths = new Map()
+      function getPath(name) {
+        if (!paths.has(name)) paths.set(name, toPath(resample(presets[name]())))
+        return paths.get(name)
+      }
+      return { getPath }
+    })();
+
+    // 基础 d 属性可独立绘制，支持 CSS path() 的浏览器还可平滑插值。
+    for (const name of ['Circle','Square','Sunny','SoftBurst','Cookie9Sided','Pentagon','Pill','Cookie4Sided','Oval','Clover4Leaf']) {
+      document.documentElement.style.setProperty('--shape-' + name, `path("${M3Shapes.getPath(name)}")`);
+    }
+    function shapeContent(shape, content) {
+      return `<svg class="shape-bg" viewBox="0 0 100 100" aria-hidden="true"><path d="${M3Shapes.getPath(shape)}"/></svg>
+        <span class="shape-content">${content}</span>`;
+    }
+    function shapeBadge(shape, content, variant = '') {
+      return `<span class="shape-badge ${variant}">${shapeContent(shape, content)}</span>`;
+    }
+    function polyButton(action, title, shape, symbol = action, pressed) {
+      return `<button class="poly-button" type="button" data-do="${action}" aria-label="${title}" title="${title}"
+        ${pressed == null ? '' : `aria-pressed="${pressed}"`}>${shapeContent(shape, icon(symbol))}</button>`;
+    }
+    const modeTitle = () => dark ? '切换浅色模式' : '切换深色模式';
+    function darkButton() {
+      return polyButton('dark', modeTitle(), 'Circle', dark ? 'sun' : 'moon', dark);
+    }
+    function palette() {
+      return `<div class="palette" role="group" aria-label="预设色相">${PRESETS.map(({hue,name}) =>
+        `<button type="button" data-do="hue" data-value="${hue}" style="--hue:${hue}" title="${name}" aria-label="${name}"
+          aria-pressed="${seedHue === hue}">${icon('check')}</button>`).join('')}</div>`;
+    }
+    function showPalette() {
+      openSheet('主题色盘', `<div class="stack">${palette()}
+        <label for="theme-hue" class="between">自定义色相<output for="theme-hue" class="accent">${seedHue}°</output></label>
+        <input id="theme-hue" type="range" min="0" max="359" value="${seedHue}"></div>`);
+      $('[data-do=palette]').setAttribute('aria-pressed','true');
+    }
+    // 只同步主题控件，保留输入内容、焦点、滚动位置与正在执行的请求。
+    function changeTheme(hue, night) {
+      applyTheme(hue, night);
+      document.querySelectorAll('[data-do=hue]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.value) === seedHue)));
+      const toggle = $('[data-do=dark]');
+      toggle.setAttribute('aria-pressed', String(dark));
+      toggle.setAttribute('aria-label', modeTitle());
+      toggle.title = modeTitle();
+      toggle.querySelector('.shape-content').innerHTML = icon(dark ? 'sun' : 'moon');
+      if ($('#theme-hue')) {
+        $('#theme-hue').value = seedHue;
+        $('output[for=theme-hue]').value = seedHue + '°';
+      }
+    }
+    function indicator(contained = false) {
+      return `<span class="indicator${contained ? ' contained' : ''}" role="status" aria-label="正在加载">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="${M3Shapes.getPath('SoftBurst')}"/></svg></span>`;
+    }
+
+    // 正弦波多绘一个周期，平移时通过各自的裁剪区显示真实占比。
+    let waveId = 0;
+    const wave = Array.from({length:333}, (_,i) =>
+      (i ? 'L' : 'M') + i + ' ' + (8 + Math.sin(i * Math.PI / 14) * 3).toFixed(2)).join('');
+    function wavyProgress(title, value, max = 100) {
+      const ratio = max > 0 && Number.isFinite(value / max) ? Math.max(0, Math.min(1, value / max)) : 0;
+      const end = 2 + ratio * 296;
+      const id = 'wave-' + (++waveId);
+      return `<svg class="wavy" viewBox="0 0 300 16" preserveAspectRatio="none" role="progressbar"
+        aria-label="${e(title)}" aria-valuenow="${Math.round(ratio * 100)}" fill="none" stroke-width="4" stroke-linecap="round">
+        <defs><linearGradient id="${id}-color">
+          <stop stop-color="var(--md-sys-color-primary)"/><stop offset="1" stop-color="var(--md-sys-color-tertiary)"/>
+        </linearGradient><clipPath id="${id}"><rect width="${end+2}" height="16" rx="2"/></clipPath></defs>
+        ${ratio < 1 ? `<line x1="${ratio ? Math.min(end+8,298) : 2}" x2="298" y1="8" y2="8" stroke="var(--md-sys-color-surface-container-highest)"/>` : ''}
+        ${ratio ? `<g clip-path="url(#${id})"><path d="${wave}" stroke="url(#${id}-color)"/></g>` : ''}
+      </svg>`;
+    }
+
+    function hero() {
+      return `<div class="hero">
+        <div class="tools">${palette()}${darkButton()}</div>
+        <div class="hero-copy">
+          <div class="brand">${shapeBadge('Clover4Leaf',icon('dumbbell'))}<span>FITNESS CENTER<small>健身中心 · 教练端</small></span></div>
+          <h1>教练工作台<span>排课 · 消课 · 学员管理</span></h1>
+        </div>
+        <svg class="runner" viewBox="0 0 640 460" aria-hidden="true">
+          <path d="${M3Shapes.getPath('Cookie9Sided')}" transform="translate(114 29) scale(3.58)" fill="var(--lilac)" />
+          <path d="${M3Shapes.getPath('Arch')}" transform="translate(423 151) rotate(-16 135 135) scale(2.7)" fill="var(--rose)" />
+          <path d="${M3Shapes.getPath('Clover4Leaf')}" transform="translate(-28 122) rotate(18 87 87) scale(1.74)" fill="var(--mint)" />
+          <path d="${M3Shapes.getPath('Sunny')}" class="sun" transform="translate(528 -16) scale(.94)" fill="var(--gold)" />
+          <path d="${M3Shapes.getPath('SoftBurst')}" transform="translate(524 233) scale(.87)" fill="var(--violet)" />
+          <g fill="none" stroke="var(--chalk)" stroke-width="2" opacity=".78">
+            <path d="M-45 276Q345 483 697 35M-45 303Q345 510 697 62M-45 330Q345 537 697 89" />
+          </g>
+          <path fill="var(--violet)" transform="translate(0 40)" d="M92 26q2 21 22 23-20 2-22 24-3-22-23-24 20-2 23-23M125 8q2 12 13 13-11 1-13 14-1-13-13-14 12-1 13-13" />
+          <path fill="var(--chalk)" d="M553 127q3 26 27 29-24 3-27 29-3-26-28-29 25-3 28-29M186 155q2 18 19 20-17 2-19 20-2-18-20-20 18-2 20-20" />
+          <g stroke="var(--chalk)" stroke-width="5" stroke-linecap="round">
+            <path d="M147 116h70m-46 15h26m-77 80h106m-147 0h23m186 64h47" />
+          </g>
+
+          <!-- 远侧手臂与后蹬腿 -->
+          <path fill="var(--skin-shadow)" d="M397 51q14-17 28 4l34 52 51-29 11-17 19-3q6 1 2 6l-12 4 15 2q7 3 3 10l-7 10-20 3-55 46q-13 11-24 0l-52-47Z" />
+          <path fill="var(--night)" d="M282 160l63 34-117 98q-10 11-28 7L86 263l9-25 109 16Z" />
+          <path fill="var(--violet)" d="M297 175l-88 92-98-20 88 7 76-91Z" />
+          <path fill="var(--chalk)" d="M101 239l-8 26-24-8 7-25Z" />
+          <path fill="var(--rose)" d="M81 233q-12 12 6 29l-21 23-9 30q-3 9-15 4l-4-9 15-76q2-11 12-7Z" />
+          <path fill="var(--chalk)" d="M58 225l-16 86q-1 6 6 10-18 1-16-12l14-77q2-10 12-7" />
+          <path stroke="var(--night)" stroke-width="3" d="M64 268l15 7m-20 2 15 7" />
+
+          <!-- 马尾、侧脸与耳机 -->
+          <path fill="var(--night)" d="M437-8c-18-54-53-8-83-52q-5 43 43 51-12 5-27 2 21 20 60 18Z" />
+          <path fill="none" stroke="var(--violet)" stroke-width="4" d="M419-16q-34-3-48-19" />
+          <path fill="var(--skin)" d="M429 7l35-19 13 10 1 13 7 13-7 2q-1 19-10 17l-17-4-26 29-29-20 26-17Z" />
+          <path fill="var(--skin-shadow)" d="M423 12l36 5-8 22-11 13-15-20-16 6Z" />
+          <path fill="var(--night)" d="M422 32c-32-24-3-71 34-61q21 5 26 26l-28 7q-5 15-32 28" />
+          <path fill="none" stroke="var(--night)" stroke-width="2.5" stroke-linecap="round" d="M468 10l6-2m-2 8v2m6 13h-5" />
+          <path fill="none" stroke="var(--gold)" stroke-width="6" d="M429-19q17-7 17 31" />
+          <circle cx="445" cy="14" r="13" fill="var(--gold)" />
+          <circle cx="445" cy="14" r="7" fill="var(--violet)" />
+
+          <!-- 运动背心与摆臂 -->
+          <path fill="var(--skin)" d="M334 100l55 24-39 48-61-21Z" />
+          <path fill="var(--skin-shadow)" d="M329 111l19-10 41 23-9 11Z" />
+          <path fill="var(--violet)" d="M322 110c28-43 43-83 86-74l23 19q-12 13-4 31 8 24-28 32l-12 13Z" />
+          <path fill="var(--night)" d="M322 110l9-14 63 23-7 12Z" />
+          <path fill="var(--chalk)" d="M394 49q-8 36-46 43 31 1 46-18Z" />
+          <path fill="var(--skin)" d="M399 49q11 19-13 26l-83 14-50 56-8 22q-4 6-7 0l1-13-13 16q-6 6-9 0l-2-11 8-19 14-9 45-64q5-8 17-10l76-16q16-4 24 8Z" />
+          <path fill="var(--skin-shadow)" d="M295 80l99-9q-5 5-17 7l-74 11-50 56-8-3Z" />
+          <path fill="var(--night)" d="M241 126l17 15 8-10-17-15Z" />
+          <circle cx="254" cy="128" r="7" fill="var(--gold)" />
+
+          <!-- 前腿与跑鞋 -->
+          <path fill="var(--night)" d="M296 130l62 22 95-4q33 0 24 32l-48 135-25-5q1-50 17-103l-114 9q-41-4-40-44Z" />
+          <path fill="var(--violet)" d="M276 159l19-25 61 21 97-4q29 0 19 30l-38 103 23-103q3-13-12-11l-140 17q-27 2-29-28" />
+          <path fill="none" stroke="var(--chalk)" stroke-width="3" d="M284 145q1 22 30 21l42-4" />
+          <path fill="var(--chalk)" d="M405 301l28 5-8 25-25-3Z" />
+          <path fill="var(--rose)" d="M401 315q13 13 29-1l21 19 30 10q9 4 5 13l-92-9Z" />
+          <path fill="var(--chalk)" d="M394 340l93 11q2 12-15 10l-80-10Z" />
+          <path stroke="var(--night)" stroke-width="3" d="M443 322l-11 12m20-6-10 10" />
+        </svg>
+      </div>`;
+    }
+
+    $('.bar').insertAdjacentHTML('beforeend', polyButton('close','关闭','Squircle'));
     function escapeHtml(value) {
       return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
     }
@@ -240,8 +768,8 @@
       return `<button type="button" class="${style}" data-do="${action}" data-value="${e(value)}">${title}</button>`;
     }
     function segments(action, names, active) {
-      return `<div class="segment">${names.map((name,i) =>
-        `<button data-do="${action}" data-value="${i}" aria-pressed="${active === i}">${name}</button>`).join('')}</div>`;
+      return `<div class="connected" role="group" aria-label="${names.join(' / ')}">${names.map((name,i) =>
+        `<button type="button" data-do="${action}" data-value="${i}" aria-pressed="${active === i}">${name}</button>`).join('')}</div>`;
     }
     function options(items, active) {
       return items.map(([value,text]) => `<option value="${e(value)}" ${String(active) === String(value) ? 'selected' : ''}>${e(text)}</option>`).join('');
@@ -253,7 +781,7 @@
       return `<div class="stats">${items.map(([title,value]) => `<div><b>${show(value)}</b><small>${title}</small></div>`).join('')}</div>`;
     }
     const empty = text => `<div class="empty">${e(text)}</div>`;
-    const loading = '<div class="empty loading" role="status">正在加载…</div>';
+    const loading = `<div class="empty center">${indicator(true)}正在加载…</div>`;
     const list = (rows, render, hint) => rows.length ? rows.map(render).join('') : empty(hint);
     function pagination(page, action) {
       const pages = Math.ceil(page.total / page.pageSize);
@@ -383,7 +911,7 @@
       const generation = session;
       const original = control.innerHTML;
       control.disabled = true;
-      control.textContent = '处理中…';
+      control.innerHTML = `${indicator()}处理中…`;
       try {
         await work();
       } catch (error) {
@@ -397,27 +925,26 @@
       }
     }
     modal.oncancel = event => { if (busy) event.preventDefault(); };
-    modal.onclose = () => { if (!modal.open) sheet.replaceChildren(); };
+    modal.onclose = () => {
+      if (modal.open) return;
+      sheet.replaceChildren();
+      $('[data-do=palette]')?.setAttribute('aria-pressed','false');
+    };
 
-    const demos = [['陈浩','coach1','13800138003'],['苏婉','coach2','13800138004']];
-    function portrait(second) {
-      return `<svg width="39" height="39" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r="20" fill="${second ? '#d9e6ff' : '#ffe4b9'}"/>
-        ${second ? '<path fill="#24314c" d="M9 28Q7 6 20 6t11 22z"/><circle fill="#24314c" cx="25" cy="7" r="5"/>' : ''}
-        <path fill="${second ? '#526baf' : '#233652'}" d="M5 33q15-17 30 0a20 20 0 0 1-30 0"/>
-        <path fill="#f6ad73" d="M16 20h8v7q-4 7-8 0z"/>
-        <ellipse cx="20" cy="17" rx="8" ry="9" fill="#ffca95"/>
-        <path fill="#1b2943" d="${second ? 'M11 18Q9 6 20 7T29 19L21 11Q19 16 11 18' : 'M12 19 9 8l6 1q14-8 14 6l-2 4-2-6-10 2z'}"/>
-        <path stroke="#592f29" stroke-linecap="round" d="M17 18v1m6-1v1m-5 3q2 2 4 0" fill="none"/></svg>`;
+    const demos = [['陈浩','coach1','13800138003','Clover4Leaf'],['苏婉','coach2','13800138004','Cookie6Sided']];
+    function syncDemo() {
+      const {account,password} = $('#login').elements;
+      document.querySelectorAll('.demo button').forEach((button,i) => {
+        const selected = account.value.trim() === demos[i][1] && password.value === '123456';
+        if (button.getAttribute('aria-pressed') === String(selected)) return;
+        button.setAttribute('aria-pressed', String(selected));
+        button.querySelector('.shape-bg path').setAttribute('d', M3Shapes.getPath(selected ? 'Circle' : demos[i][3]));
+      });
     }
     function renderLogin(message = '') {
       phone.className = 'max-w-md mx-auto login';
-      phone.innerHTML = `<div class="hero">
-        <div class="brand"><svg width="34" height="27" viewBox="0 0 34 27" aria-hidden="true">
-          <path fill="#ffab35" d="M9 2h25l-4 6H5zM4 11h22l-4 6H0z"/><path fill="white" d="M4 20h10l-4 6H0z"/>
-        </svg>健身中心</div>
-        <h1>教练工作台</h1><p>排课 · 消课 · 学员管理</p>${$('#runner').innerHTML}</div>
-        <section class="login-body">
+      phone.innerHTML = `${hero()}
+        <section class="auth">
           <h2 class="heading">账号登录</h2>
           <form id="login">
             <label>账号 / 手机号<span class="field">${icon('user')}<input name="account" required maxlength="50" autocomplete="username" placeholder="请输入教练账号或手机号"></span></label>
@@ -427,13 +954,16 @@
             <button class="primary">登录工作台 ${icon('arrow')}</button>
           </form>
           <div class="divider">演示账号 · 点击填充</div>
-          <div class="pair">${demos.map(([name,account,mobile],i) => button('demo',i,
-            `${portrait(i)}<span>${name}<b>${account}</b><small>${mobile}</small></span>`,'demo row')).join('')}</div>
-          <details><summary class="between"><span class="row">${icon('tune')}后端接口地址</span>${icon('next')}</summary>
+          <div class="demo">${demos.map(([name,account,mobile,shape],i) =>
+            `<button type="button" data-do="demo" data-value="${i}" aria-pressed="false">
+              ${shapeBadge(shape,name[0],i ? 'tertiary' : '')}
+              <span>${name}<small>${account}</small><small>${mobile}</small></span></button>`).join('')}</div>
+          <details><summary class="between"><span class="row">${icon('tune')}后端接口地址</span><span class="arrow">${icon('next')}</span></summary>
             <form id="config"><input id="apiBase" aria-label="后端接口地址" type="url" value="${e(base)}" placeholder="${DEFAULT_BASE}">
               <div class="pair">${button('default','','恢复默认')}<button class="primary">保存地址</button></div></form>
           </details>
         </section>`;
+      $('#login').oninput = syncDemo;
       window.scrollTo(0,0);
     }
     function saveBase() {
@@ -465,8 +995,10 @@
     function navigate(index) {
       tab = index;
       phone.className = 'max-w-md mx-auto';
-      phone.innerHTML = `<header class="between"><h1>${tabs[tab]}</h1>
-        <button class="round" data-do="refresh" aria-label="刷新">${icon('reset')}</button></header>
+      phone.innerHTML = `<header class="between">
+          <div class="row">${shapeBadge('Clover4Leaf',icon('dumbbell'))}<h1>${tabs[tab]}</h1></div>
+          <div class="tools">${polyButton('palette','主题色盘','Squircle','palette',false)}
+            ${darkButton()}${polyButton('refresh','刷新','Cookie6Sided')}</div></header>
         <main class="stack"></main><nav aria-label="主导航">${tabs.map((name,i) =>
           `<button data-do="tab" data-value="${i}" ${tab === i ? 'aria-current="page"' : ''}><span>${icon(tabIcons[i])}</span>${name}</button>`).join('')}</nav>`;
       window.scrollTo(0,0);
@@ -496,13 +1028,17 @@
         <div class="between"><span>待核销 <b>${e(item.pendingCount)}</b> 人</span>
           ${group ? groupAction(item.targetId) : privateAction(item.targetId,item.status)}</div></article>`;
     }
+    function avatar(name, shape = 'Clover4Leaf') {
+      return shapeBadge(shape, e(Array.from(name || '·')[0]));
+    }
     function todayPage() {
       $('main').innerHTML = '<div id="overview" class="stack"></div><h2 class="heading">场馆公告</h2><div id="notices"></div>';
       load('#overview', () => withNames(get(workbench+'/today')), ([data,names],target) => {
         students = names;
         const schedule = [...data.todaySchedules,...data.todayPrivateTrainings].sort((a,b) => a.startTime.localeCompare(b.startTime));
-        target.innerHTML = `<section class="welcome">${$('#runner').innerHTML}
-          <div class="intro"><small>${e(data.date)}</small><h2>你好，${e(data.coach.realName)}教练</h2></div>
+        target.innerHTML = `<section class="welcome stack">
+          <div class="row">${avatar(data.coach.realName)}
+            <div><small>${e(data.date)}</small><h2>你好，${e(data.coach.realName)}教练</h2></div></div>
           ${stats([['今日总课程',data.todayTotalCourses],['今日团课',data.todayGroupCount],['今日私教',data.todayPrivateCount],['待消课',data.pendingConsumeCount]])}</section>
           <h2 class="heading">待消课与待确认</h2>${list(data.pendingReminders,reminder,'暂无待处理的课程')}
           <h2 class="heading">今日排课</h2><section class="panel stack">${list(schedule,item =>
@@ -522,10 +1058,14 @@
     }
     function schedulesPage() {
       $('main').innerHTML = `${segments('mode',['团课排班','私教课程'],scheduleMode)}
-        ${scheduleMode ? statusPicker('trainingStatus',['PENDING','CONFIRMED','COMPLETED','CANCELLED'],trainingStatus)
-          : `<div class="pair"><select id="range" aria-label="日期范围">${options([['week','近 7 天'],['all','全部日期']],range)}</select>
-            ${statusPicker('groupStatus',['SCHEDULED','ONGOING','FINISHED','CANCELLED'],groupStatus,'默认（不含取消）')}</div>`}
-        <div id="lessons" class="stack"></div>`;
+        <div id="lessonFilters"></div><div id="lessons" class="stack"></div>`;
+      lessonFilters();
+    }
+    function lessonFilters() {
+      $('#lessonFilters').innerHTML = scheduleMode
+        ? statusPicker('trainingStatus',['PENDING','CONFIRMED','COMPLETED','CANCELLED'],trainingStatus)
+        : `<div class="filters">${segments('range',['近 7 天','全部'],range === 'week' ? 0 : 1)}
+            ${statusPicker('groupStatus',['SCHEDULED','ONGOING','FINISHED','CANCELLED'],groupStatus,'默认（不含取消）')}</div>`;
       loadLessons();
     }
     function loadLessons() {
@@ -548,6 +1088,10 @@
         if ($('#roster')) loadRoster();
       });
     }
+    function meter(title, value, max) {
+      return `<div class="meter"><div class="between"><span>${title}</span><b>${show(value)} / ${show(max)}</b></div>
+        ${wavyProgress(title,value,max)}</div>`;
+    }
     function groupCard(item) {
       const opened = expanded === item.id;
       const pending = item.bookedCount - item.checkedInCount - item.noShowCount;
@@ -555,7 +1099,9 @@
       return `<article class="panel stack" data-status="${e(item.status)}">
         <div class="between"><h3>${e(item.courseName)}</h3>${badge(item.status)}</div>
         <div class="time">${e(item.scheduleDate)} · ${slot(item)}</div>
-        <small>${e(item.roomName)}　已约 ${show(item.bookedCount)}/${show(item.maxCapacity)}　已核销 ${show(item.checkedInCount)}　缺席 ${show(item.noShowCount)}</small>
+        <div class="between"><small>${e(item.roomName)}</small><small>缺席 ${show(item.noShowCount)} 人</small></div>
+        ${meter('已约 / 名额',item.bookedCount,item.maxCapacity)}
+        ${meter('已核销 / 已约',item.checkedInCount,item.bookedCount)}
         <div class="actions">${button('roster',item.id,opened ? '收起名单' : '预约名单')}${canConsume ? groupAction(item.id) : ''}</div>
         ${opened ? '<div id="roster" class="stack"></div>' : ''}</article>`;
     }
@@ -639,30 +1185,32 @@
       const keyword = $('#search').value.trim().toLowerCase();
       const matches = students.filter(s => [s.realName,s.memberNo,s.phone].some(v => v?.toLowerCase().includes(keyword)));
       $('#students').innerHTML = list(matches,s => button('student',s.memberId,`
-        <span class="between"><span class="row"><span class="avatar">${e(s.realName?.slice(0,1))}</span>
+        <span class="between"><span class="row">${avatar(s.realName,'Cookie6Sided')}
           <span>${e(s.realName)}　<span class="tag">${show(s.levelName)}</span><br><small>${e(s.memberNo)} · ${e(s.phone)}</small></span></span>${icon('next')}</span>
         <small>主卡　${show(s.primaryCardNo)} · ${show(s.primaryPlanName)}</small>
-        <span class="between"><span class="tag gold">剩余私教 ${show(s.remainingPrivateLessons)} 课时</span><small>已完成 ${show(s.completedLessonsCount)} 课时</small></span>`,
-        'panel stack text-left w-full'),keyword ? '未找到匹配的学员' : '暂无绑定学员');
+        <span class="between wrap"><span class="tag gold">剩余私教 ${show(s.remainingPrivateLessons)} 课时</span><small>已完成 ${show(s.completedLessonsCount)} 课时</small></span>`,
+        'panel stack student'),keyword ? '未找到匹配的学员' : '暂无绑定学员');
     }
     function openStudent(id) {
       openSheet('学员详情', '<div id="detail" class="stack"></div>');
       load('#detail', () => get(studentPath+'/'+id), data => {
         detail = data;
+        const {member} = data;
+        $('#detail').innerHTML = `<div class="row">${avatar(member.realName,'Cookie6Sided')}<div><h3>${e(member.realName)} · ${show(member.levelName)}</h3>
+          <small>${e(member.memberNo)}　${e(member.phone)}</small></div></div>
+          ${segments('detail',['持卡明细','上课记录','体测档案'],0)}<div class="stack" id="records"></div>`;
         detailPanel(0);
       });
     }
     function detailPanel(index) {
-      const {member,cards,privateLessons,groupBookings} = detail;
-      $('#detail').innerHTML = `<div><h3>${e(member.realName)} · ${show(member.levelName)}</h3>
-        <small>${e(member.memberNo)}　${e(member.phone)}</small></div>
-        ${segments('detail',['持卡明细','上课记录','体测档案'],index)}<div class="stack" id="records"></div>`;
+      const {cards,privateLessons,groupBookings} = detail;
       const records = $('#records');
       if (index === 0) {
         records.innerHTML = list(cards,c => `<article class="panel stack">
           <div class="between"><h3>${show(c.planName)}</h3>${badge(c.status)}</div><small>卡号　${e(c.cardNo)}</small>
           <p>生效日　${show(c.startDate)}<br>到期日　${show(c.endDate)}</p>
-          <div class="between"><b>余次　${show(c.remainingTimes)} / ${show(c.totalTimes)}</b>余额　${money(c.balance)}</div></article>`,'暂无持卡记录');
+          <div class="between wrap"><b>余次　${show(c.remainingTimes)} / ${show(c.totalTimes)}</b>余额　${money(c.balance)}</div>
+          ${c.cardType === 'PRIVATE_PACKAGE' && c.totalTimes > 0 ? wavyProgress('私教课包余次',c.remainingTimes,c.totalTimes) : ''}</article>`,'暂无持卡记录');
       } else if (index === 1) {
         records.innerHTML = `<h3 class="heading">私教课</h3>${list(privateLessons,item => trainingCard(item,false),'暂无私教课记录')}
           <h3 class="heading">团课</h3>${list(groupBookings,b => `<article class="panel stack">
@@ -718,13 +1266,17 @@
           ${stats([['已完成团课',data.completedGroupLessons],['已完成私教',data.completedPrivateLessons],
             ['服务人次',data.studentVisits],['月均评分',data.monthlyAvgRating]])}</section>`;
       });
+      profileSettings();
+    }
+    function profileSettings() {
       if (profileMode) accountForms();
       else loadStores();
     }
     function loadProfile() {
       load('#profile', () => get(workbench+'/profile'), (data,target) => {
-        target.innerHTML = `<article class="welcome stack"><div class="between"><h2>${e(data.realName)}</h2>
-          <span class="tag gold">★ ${show(data.avgRating)}</span></div>
+        target.innerHTML = `<article class="welcome stack"><div class="between">
+          <div class="row">${avatar(data.realName)}<h2>${e(data.realName)}</h2></div>
+          <span class="row">评分 ${shapeBadge('Sunny',show(data.avgRating),'rating')}</span></div>
           <small>工号 ${show(data.coachNo)}　课时费 ${money(data.hourlyRate)}</small>
           <div>专长　${show(data.specialty)}<br>资质　${show(data.certification)}</div><small class="copy">${show(data.bio)}</small></article>`;
       });
@@ -753,7 +1305,11 @@
           $('#filters').innerHTML = `<select id="zone" aria-label="设备分区">${options([['','全部分区'],...zones.map(z => [z,z])],zone)}</select>
             ${statusPicker('equipmentStatus',['AVAILABLE','IN_USE','MAINTENANCE'],equipmentStatus)}`;
         }
-        target.innerHTML = `<small>全店设备 ${show(store.totalEquipments)} · 空闲 ${show(store.availableEquipments)} · 使用中 ${show(store.inUseEquipments)} · 维护中 ${show(store.maintenanceEquipments)}</small>
+        const occupancy = store.occupancyRate ?? (store.totalEquipments > 0 ? Math.round(100 * store.inUseEquipments / store.totalEquipments) : 0);
+        target.innerHTML = `<section class="panel stack">
+          <div class="between"><h3>设备占用率</h3><b>${show(occupancy,'%')}</b></div>
+          ${wavyProgress('设备占用率',occupancy)}
+          <small>全店设备 ${show(store.totalEquipments)} · 空闲 ${show(store.availableEquipments)} · 使用中 ${show(store.inUseEquipments)} · 维护中 ${show(store.maintenanceEquipments)}</small></section>
           <div class="panel stack">${list(equipments,item => `<div class="entry between">
           <div><b>${e(item.equipmentName)}</b><br><small>${e(item.zoneName)} · ${e(item.equipmentCode)}</small></div>
           ${badge(item.status)}</div>`,'暂无符合条件的设备')}</div>`;
@@ -818,13 +1374,21 @@
       const control = event.target.closest('button[data-do]');
       if (!control || busy) return;
       const action = control.dataset.do, id = Number(control.dataset.value);
+      // 切换分段时保留按钮节点，让焦点和正在进行的圆角动画连续过渡。
+      if (control.parentElement.classList.contains('connected')) {
+        if (control.getAttribute('aria-pressed') === 'true') return;
+        control.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed',String(b === control)));
+      }
       switch (action) {
+        case 'hue': changeTheme(id,dark); break;
+        case 'dark': changeTheme(seedHue,!dark); break;
+        case 'palette': showPalette(); break;
         case 'demo': {
           const fields = $('#login').elements;
           fields.account.value = demos[id][1];
           fields.password.value = '123456';
           $('#loginError').replaceChildren();
-          document.querySelectorAll('.demo').forEach(el => el.setAttribute('aria-pressed',el === control));
+          syncDemo();
           break;
         }
         case 'eye': {
@@ -847,7 +1411,12 @@
           openSheet('场馆公告',`<article class="panel stack"><h3>${e(item.title)}</h3><small>${stamp(item.publishedAt)}</small><p class="copy">${e(item.content)}</p></article>`);
           break;
         }
-        case 'mode': scheduleMode = id; schedulesPage(); break;
+        case 'range':
+          range = id === 0 ? 'week' : 'all';
+          expanded = null;
+          loadLessons();
+          break;
+        case 'mode': scheduleMode = id; lessonFilters(); break;
         case 'roster':
           expanded = expanded === id ? null : id;
           rosterPage = 1;
@@ -868,14 +1437,16 @@
         case 'confirm': submitOnce(control, () => applyOperation(action,id)); break;
         case 'student': openStudent(id); break;
         case 'detail': detailPanel(id); break;
-        case 'profileMode': profileMode = id; profilePage(); break;
+        case 'profileMode': profileMode = id; profileSettings(); break;
         case 'logout': submitOnce(control,logout); break;
         default: if (Object.hasOwn(operations,action)) confirmOperation(action,id,control);
       }
     });
+    document.addEventListener('input',({target}) => {
+      if (target.id === 'theme-hue') changeTheme(Number(target.value),dark);
+    });
     document.addEventListener('change',({target}) => {
       switch (target.id) {
-        case 'range': range = target.value; expanded = null; loadLessons(); break;
         case 'groupStatus': groupStatus = target.value; expanded = null; loadLessons(); break;
         case 'trainingStatus': trainingStatus = target.value; trainingPage = 1; loadLessons(); break;
         case 'store': storeId = Number(target.value); loadEquipment(true); break;
